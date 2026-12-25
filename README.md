@@ -73,6 +73,7 @@ With a full bar, the ultimate button opens a call (`mix` in sim.js) and two diff
 
 - Beginners: `Gentle` waits about three seconds between throws and rarely picks the best element (the first number of each list in `think`). `hint` in `hud.js` says what to do without energy or with a full ultimate bar, only against Gentle; the ultimate hint stops after two (`localStorage.esUlts`).
 - `Steady` (second number of each list in `think`) is the step after Gentle: waits only a little less than Gentle between throws, but counters and dodges more, and more often picks the best element. Simulated beginners win about 9 of 10 matches on Gentle and 6 of 10 on Steady.
+- `Sharp` (third number) is the step after Steady: it waits less than Steady, reacts sooner and picks the best element twice as often. Simulated beginners win about 1 match in 10, practised players about 2 in 3. The fight behind the title screen is played by two Fierce computers.
 - First fight: `FIRST` in `training.js`, started by `startFirst` and ended by `firstOver` in `match.js`. The title screen leads with it until it is won or another mode is started (`newcomer` in `state.js`, `localStorage.esMet`). Also under Training, "Start with". The match stats count it as its own mode, `first`.
 - Slow motion: `slow` and `late` in `state.js`. `update()` runs one step of the rules in three screen frames and drawing fills the gaps. Online only after the round is decided.
 - Ultimate sounds: `LAUNCH`, `LAND` and `layer()` in `fx.js` stack the same free recordings through a compressor and duck the music.

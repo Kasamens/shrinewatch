@@ -1,7 +1,7 @@
 /* The course of a match: rounds, results, pause, and the 60 Hz tick that runs the rules (sim.js). */
 /* ---------- match flow ---------- */
 function startRound() { if (net?.on && !demo()) netRound(); else g = newRound(pick.a, ladder && !demo() ? ladder.list[ladder.at] : pick.b, (round * 3 + (ladder ? ladder.at : 0)) % 8, round > 1 && !T && !demo() ? g : null);
-  brains = [newBrain(2), newBrain(demo() ? 2 : T?.first ? 0 : ladder ? ladder.at : pick.level)];
+  brains = [newBrain(3), newBrain(demo() ? 3 : T?.first ? 0 : ladder ? ladder.at : pick.level)];
   view = [0, 1].map(() => ({ an: 'idle', t: 0, act: null, block: 0, white: 0, empty: 0, lack: 0, lackAt: 0 })); fx = []; drop = [0, 0, 0]; freeze = slow = late = 0; cut = null; if (T && !demo()) T = Object.assign(newTraining(T.course), { first: T.first, step: T.step, rival: T.rival, energy: T.energy, ult: T.ult }); phase = demo() || T ? 'play' : 'intro'; phaseT = 0; shake = 0; clearInput(); }
 function startMatch() { wins = [0, 0]; round = 1; arena = net?.on ? AK[net.arena] : ladder ? AK[ladder.at % 3] : AK[pick.arena]; paintArena(); show('fight'); startRound(); statsStart(); }
 function endRound() { if (g.over < 2) wins[g.over]++; else { wins[0]++; wins[1]++; } phase = 'done'; phaseT = 0; if (!demo()) play('win', .5); }
