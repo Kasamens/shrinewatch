@@ -1,4 +1,4 @@
-/* Finger strokes. Up or down = move, the four diagonals = the four elements, a full circle (or a double tap, in main.js) = ultimate.
+/* Finger strokes. Up or down = move, the four diagonals = the four elements, a full circle (or a double tap, in input.js) = ultimate.
    A stroke is read as soon as it is clear, so throws stay quick. With a full bar it waits until it can tell a circle from a swipe. */
 const STROKE = { min: 26, sure: 50, straight: 110, rest: 90, circle: 300, circleLength: 110 };
 /* A short swipe counts at once when its direction is clear. Near the line between two directions, or when it is

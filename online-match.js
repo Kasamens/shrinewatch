@@ -1,0 +1,54 @@
+/* The online match as the player meets it: codes, waiting, start, rematch, lost friend. The connection and the lockstep are in online.js. */
+let joinCode = (location.search.match(/[?&]play=(\d{6})\b/) || [])[1] || '', typed = '';
+const online = !!document.querySelector('meta[name=online]'), okEl = e => ELEMENTS.includes(e);
+/* net: link, host, side (0 host, 1 guest), on (a match runs), lock, real (the game as the host sees it), els, arena */
+function netRound() { net.real = newRound(net.els[0], net.els[1], (round * 3 + net.match) % 8); net.presses = [newPress(), newPress()]; if (round > 1 || net.lock.f) net.lock.nextPart(); net.sums = {}; net.wait = 0; g = seenFrom(net.real, net.side); }
+const netInput = () => { const r = { throw: thrown[0], hold: held[0], up: buf[0].up > 0, down: buf[0].down > 0, ult: buf[0].ult > 0 }; thrown[0] = null; buf[0] = {}; return packInput(r); };
+function netStep() { const r = net.lock.frame(netInput); if (!r) { if (++net.wait % 6 === 0) net.lock.flush(); return false; } net.wait = 0;
+  const both = net.side ? [r[1], r[0]] : r; step(net.real, both.map((n, i) => lastPress(net.presses[i], readInput(n)))); usedPress(net.presses, net.real.ev); g = seenFrom(net.real, net.side);
+  if (net.lock.f % 120 === 0) { const f = net.lock.f, h = fingerprint(net.real), k = net.lock.part + ':' + f; net.link.send({ t: 'sum', n: net.match, k, h }); netSum(k, h); } return true; }
+function netSum(k, h) { if (net.sums[k] === undefined) net.sums[k] = h; else if (net.sums[k] !== h) netEnd('Out of step', 'The two games no longer matched, so the fight was stopped.'); }
+function netLobby() { ladder = T = null; typed = ''; show('online'); if (joinCode) netOpen(joinCode, false); else netShow('choose'); }
+function netShow(k, note) { $('onChoose').hidden = k !== 'choose'; $('onCode').hidden = k !== 'invite'; $('onNote').textContent = note || ''; $('typed').textContent = (typed + '______').slice(0, 6).split('').join(' '); $('join').disabled = typed.length < 6; }
+const netURL = () => location.href.split(/[?#]/)[0] + '?play=' + net.link.code;
+function netOpen(code, host) { netLeave(); const link = new Link(code, host, (k, d) => { if (net?.link === link) netHear(k, d); }); net = { early: [], link, host, side: host ? 0 : 1, on: false, match: 0, theirs: null, meReady: false, sums: {}, wait: 0, friendPaused: false, halt: every(() => keepGoing(), 16) };
+  if (host) { $('code').textContent = code.slice(0, 3) + ' ' + code.slice(3); netShow('invite', 'Getting your code ready...'); } else netShow('join', 'Looking for your friend...'); }
+function netHear(k, d) {
+  if (k === 'waiting') netShow('invite', 'Waiting for your friend. Keep this page open.');
+  if (k === 'trouble' && state === 'online') { if (d === 'browser-incompatible') return netShow(net.host ? 'invite' : 'join', 'This browser cannot connect to another player. Try a current Safari, Chrome, Edge or Firefox.');
+    netShow(net.host ? 'invite' : 'join', d === 'peer-unavailable' ? 'Your friend is not there yet. Ask them to keep the game open. Still trying...' : d === 'unavailable-id' ? 'Reopening your code...' : d === 'slow' ? 'Found your friend, but the connection is slow to open. Still trying...' : 'No connection yet. Still trying...'); }
+  if (k === 'open') { net.theirs = null; netShow(net.host ? 'invite' : 'join', 'Friend found. Starting...'); netHello(state === 'online'); }
+  if (k === 'lost' && (net.on || state === 'over')) netEnd('Connection lost', 'Your friend is no longer connected.'); else if (k === 'lost') { netShow(net.host ? 'invite' : 'join', 'Connection lost. Still trying...'); if (!net.host) net.link.again(); }
+  if (k !== 'message') return;
+  if (d.t === 'hi' && okEl(d.el)) { if (d.v !== gameVersion()) return netEnd('Different versions', 'One of you has an older version of the game. Both reload the page, then try again.'); net.theirs = { el: d.el, ready: !!d.ready }; if (state === 'over' && net.theirs.ready && !net.meReady) $('mp').textContent = 'Your friend wants a rematch.'; netTry(); }
+  if (d.t === 'start' && !net.host && okEl(d.a) && okEl(d.b) && d.arena >= 0 && d.arena < 3 && d.arena % 1 === 0 && d.delay >= 3 && d.delay <= 20 && d.delay % 1 === 0 && d.match === net.match + 1) netStart(d);
+  if (d.t === 'in' && net.lock && d.n === net.match) net.lock.get(d); else if (d.t === 'in' && d.n === net.match + 1) net.early.push(d);
+  if (d.t === 'sum' && net.on && d.n === net.match) netSum(String(d.k), d.h);
+  if (d.t === 'pause' || d.t === 'away') net.friendPaused = !!d.on;
+  if (d.t === 'full') { netLeave(); show('online'); netShow('choose', 'Someone else is already playing with this code.'); joinCode = ''; }
+  if (d.t === 'bye') netEnd('Your friend left', 'The match is over.'); }
+function netHello(ready) { net.meReady = ready; net.link.send({ t: 'hi', v: gameVersion(), el: pick.a, ready }); netTry(); }
+/* the host starts once both are ready and the trip time has been measured */
+function netTry() { if (!net.host || net.on || !net.meReady || !net.theirs?.ready || net.soon) return; const n = net; n.soon = setTimeout(() => { n.soon = 0; if (net !== n || !n.link.conn?.open || !n.meReady || !n.theirs?.ready) return;
+  const d = { t: 'start', a: pick.a, b: n.theirs.el, arena: pick.arena, delay: n.link.delay(), match: n.match + 1 }; n.link.send(d); netStart(d); }, 900); }
+function netStart(d) { net.match = d.match; net.els = [d.a, d.b]; net.arena = d.arena; net.on = true; net.meReady = false; net.theirs = null; net.friendPaused = false; const n = net, m = d.match;
+  net.lock = new Lockstep(d.delay, x => n.link.send({ ...x, n: m })); startMatch(); for (const x of net.early || []) if (x.n === m) net.lock.get(x); net.early = []; }
+function netOver() { net.on = false; $('mp').textContent += net.theirs?.ready ? ' Your friend wants a rematch.' : ''; $('again').textContent = 'Rematch'; netFighters(); }
+function netFighters() { const on = !!net && state === 'over' && !!net.link.conn; $('netOpts').hidden = !on; if (on) $('netOpts').innerHTML = ELEMENTS.map(e => `<button data-hero="${e}" aria-pressed="${pick.a === e}">${CLANS[e].hero}</button>`).join(''); }
+$('netOpts').onclick = e => { const h = e.target.dataset.hero; if (!h || !net) return; pick.a = h; save(); play('ui'); netFighters(); if (net.meReady) netHello(true); };
+function netAgain() { if (!net.link.conn?.open) { const { code, host } = net.link; show('online'); return netOpen(code, host); } $('mp').textContent = 'Waiting for your friend...'; netHello(true); }
+function netEnd(t, p) { if (!net) return; const n = net; if (state === 'online') { netLeave(); netShow('choose', t + '. ' + p); return; } n.on = false; n.link.end(); n.link.conn = null; cut = null; if (state === 'over') $('mp').textContent = p; else { $('mt').textContent = t; $('mp').textContent = p; } $('again').textContent = n.host ? 'Invite again' : 'Join again'; show('over'); }
+function netLeave() { if (!net) return; const n = net; net = null; n.halt(); clearTimeout(n.soon); n.link.end(); }
+function netNote() { const away = net.friendPaused && net.on, s = away ? 'Your friend paused the game' : net.wait > 40 ? 'Waiting for your friend...' : ''; if (!s || state !== 'fight') return; c.fillStyle = '#17141fd0'; c.fillRect(0, H / 2 - 44, W, 80); label(c, s, W / 2, H / 2 + 8, fit(s, 40), '#fff3d0', 'center'); }
+document.addEventListener('visibilitychange', () => net?.link.send({ t: 'away', on: document.hidden ? 1 : 0 }));
+addEventListener('pagehide', () => net?.link.send({ t: 'bye' })); // closed the page: tell the friend at once
+$('keypad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button data-n="${n}">${n}</button>`).join('') + '<button data-n="x" aria-label="Delete last digit">Del</button>';
+const digit = n => { typed = n === 'x' ? typed.slice(0, -1) : (typed + n).slice(0, 6); netShow('choose'); };
+$('keypad').onclick = e => { const n = e.target.dataset.n; if (n) digit(n); };
+addEventListener('keydown', e => { if (state !== 'online' || $('onChoose').hidden || e.ctrlKey || e.metaKey) return; if (/^\d$/.test(e.key)) digit(e.key); else if (e.key === 'Backspace') digit('x'); });
+addEventListener('paste', e => { if (state !== 'online' || $('onChoose').hidden) return; const m = (e.clipboardData?.getData('text') || '').replace(/\s/g, '').match(/\d{6}/); if (m) { typed = m[0]; netShow('choose'); } });
+$('invite').onclick = () => netOpen(newCode(), true); $('join').onclick = () => { if (typed.length === 6) netOpen(typed, false); };
+$('onBack').onclick = () => { netLeave(); joinCode = ''; menuSelect(); show('select'); };
+$('share').onclick = async () => { const url = netURL(); if (navigator.share && touch) { try { await navigator.share({ title: 'Schreinwacht', text: 'Fight me in Schreinwacht!', url }); } catch { } return; } try { await navigator.clipboard.writeText(url); $('share').textContent = 'Link copied'; } catch { $('onNote').textContent = url; } setTimeout(() => { $('share').textContent = shareText; }, 2500); };
+const shareText = $('share').textContent = touch && navigator.share ? 'Send the link' : 'Copy the link';
+if (online) document.querySelector('[data-mode=online]').hidden = false;
