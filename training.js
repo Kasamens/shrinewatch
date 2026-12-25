@@ -11,7 +11,7 @@ const LESSONS = [
   { name: 'Ultimate', need: 2, rival: 'stay', ult: true, on: e => e.k === 'launch' && e.i === 0, key: 'Your bar is full. Press Space, then two elements. Each pair makes its own attack, and your own element twice is your clan ultimate.', swipe: 'Your bar is full. Draw a full circle or double tap, then swipe two elements.', tap: 'Your bar is full. Draw a full circle in the middle of the screen or double tap there, then tap two elements.', slide: 'Your bar is full. Draw a full circle on the right side or double tap there, then swipe two elements.' },
   { name: 'Stop an ultimate', need: 1, rival: 'ults', on: e => e.k === 'half' && e.i === 0 && !e.left, key: 'Your rival joins two elements. Stay in the lane and throw both counters, one after the other. They light up.' },
 ];
-/* The first fight, for new players: three moves to learn, then a real win against a gentle rival. Their shrines are weak and yours are strong, so that even random throwing wins about 8 of 10. */
+/* The first fight, for new players: three moves to learn, then a real win against a gentle rival. Their shrines are weak and yours are strong, so that even random throwing wins almost 9 of 10. */
 const FIRST = [
   { name: 'Throw', need: 2, rival: 'away', on: e => e.k === 'shrine' && e.i === 1, key: 'Press any arrow key to throw at the crystal shrine across from you.', swipe: 'Swipe along any diagonal to throw at the crystal shrine across from you.', tap: 'Tap any of the four buttons on the right to throw at the crystal shrine across from you.', slide: 'On the right side, swipe up, down, left or right to throw at the crystal shrine across from you.' },
   { name: 'Block', need: 1, rival: 'slow', on: e => e.k === 'block' && e.i === 0, key: 'Your rival throws back. Stand still and do nothing: you block on your own.' },
@@ -39,7 +39,7 @@ function trainRival(T, g, brain) {
 /* before a step: no clock, no shifting, and energy that suits the lesson */
 function trainBefore(T, g) { const L = lesson(T); g.t = RULES.roundTime; g.shift = RULES.shiftEvery; if (T.tip > 0) T.tip--;
   if (T.first) g.p.forEach(p => { p.ult = Math.min(p.ult, 90); p.swT = 0; }); // ultimates and the perfect counter switch come later
-  if (L?.real) { if (g.train !== false) { g.train = false; g.s.forEach((row, i) => row.forEach(s => { s.max = RULES.shrineHp * (i ? .5 : 1.6); s.hp = s.max; s.burn = 0; })); g.shots = []; } return; }
+  if (L?.real) { if (g.train !== false) { g.train = false; g.s.forEach((row, i) => row.forEach(s => { s.max = RULES.shrineHp * (i ? .7 : 1.2); s.hp = s.max; s.burn = 0; })); g.shots = []; } return; }
   g.train = true; g.p[1].energy = RULES.energy; if ((L ? L.rival : T.rival) === 'ults') g.p[1].ult = 100; if (L || T.energy) g.p[0].energy = RULES.energy; if (L ? L.ult : T.ult) g.p[0].ult = 100; else if (L) g.p[0].ult = Math.min(g.p[0].ult, 90); }
 /* after a step: count progress; returns true when a lesson is finished */
 function trainAfter(T, g) { if (T.first && g.ev.some(e => e.k === 'empty' && e.i === 0)) T.tip = 200;

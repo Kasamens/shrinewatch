@@ -2,12 +2,12 @@
 /* ---------- match flow ---------- */
 function startRound() { if (net?.on && !demo()) netRound(); else g = newRound(pick.a, ladder && !demo() ? ladder.list[ladder.at] : pick.b, (round * 3 + (ladder ? ladder.at : 0)) % 8, round > 1 && !T && !demo() ? g : null);
   brains = [newBrain(2), newBrain(demo() ? 2 : T?.first ? 0 : ladder ? ladder.at : pick.level)];
-  view = [0, 1].map(() => ({ an: 'idle', t: 0, act: null, block: 0, white: 0, empty: 0 })); fx = []; drop = [0, 0, 0]; freeze = slow = late = 0; cut = null; if (T && !demo()) T = Object.assign(newTraining(), { first: T.first, step: T.step, rival: T.rival, energy: T.energy, ult: T.ult }); phase = demo() || T ? 'play' : 'intro'; phaseT = 0; shake = 0; clearInput(); }
+  view = [0, 1].map(() => ({ an: 'idle', t: 0, act: null, block: 0, white: 0, empty: 0, lack: 0, lackAt: 0 })); fx = []; drop = [0, 0, 0]; freeze = slow = late = 0; cut = null; if (T && !demo()) T = Object.assign(newTraining(), { first: T.first, step: T.step, rival: T.rival, energy: T.energy, ult: T.ult }); phase = demo() || T ? 'play' : 'intro'; phaseT = 0; shake = 0; clearInput(); }
 function startMatch() { wins = [0, 0]; round = 1; arena = net?.on ? AK[net.arena] : ladder ? AK[ladder.at % 3] : AK[pick.arena]; paintArena(); show('fight'); startRound(); statsStart(); }
 function endRound() { if (g.over < 2) wins[g.over]++; else { wins[0]++; wins[1]++; } phase = 'done'; phaseT = 0; if (!demo()) play('win', .5); }
 const matchOver = () => Math.max(...wins) >= RULES.roundsToWin;
 /* the end of a new player's first fight */
-function firstOver() { const won = g.over === 0; if (won) met(); T.won = won; $('mt').textContent = won ? 'You win' : 'So close';
+function firstOver() { const won = g.over === 0; if (won) met(); statsEnd('finished', g.over); T.won = won; $('mt').textContent = won ? 'You win' : 'So close';
   $('mp').textContent = won ? 'You can throw, block and counter now. The rest comes with playing.' : 'Try the fight again. Counter their throws, or stand still to block.'; $('again').textContent = won ? 'On to Arcade' : 'Try again'; show('over'); }
 function startFirst() { pick.mode = 'train'; ladder = null; inRow = 0; T = Object.assign(newTraining(), { first: true }); startMatch(); }
 function afterRound() { if (demo()) { wins = [0, 0]; startRound(); return; } if (T?.first) return firstOver();
@@ -21,7 +21,7 @@ function afterRound() { if (demo()) { wins = [0, 0]; startRound(); return; } if 
   if (ladder) { if (!w) { if (ladder.at === 3) { t = 'Champion'; p = `${CLANS[pick.a].hero} has beaten all four fighters.`; b = 'Play again'; ladder.at = -1; } else { b = 'Next fight'; p += ` ${3 - ladder.at} to go.`; } } else b = 'Try again'; ladder.won = !w; }
   $('mt').textContent = t; $('mp').textContent = p; $('again').textContent = b; show('over'); if (net) netOver(); }
 const newLadder = () => ({ at: 0, list: [...ELEMENTS.filter(e => e !== pick.a), pick.a] });
-function again() { if (state === 'pause') return togglePause(); if (T?.first) { if (!T.won) { wins = [0, 0]; show('fight'); return startRound(); } pick.mode = 'arcade'; save(); return leave('select'); } if (net) return netAgain(); if (ladder) { if (ladder.won) ladder.at++; ladder.won = false; } inRow++; startMatch(); }
+function again() { if (state === 'pause') return togglePause(); if (T?.first) { if (!T.won) { wins = [0, 0]; show('fight'); inRow++; startRound(); return statsStart(); } pick.mode = 'arcade'; save(); return leave('select'); } if (net) return netAgain(); if (ladder) { if (ladder.won) ladder.at++; ladder.won = false; } inRow++; startMatch(); }
 function togglePause() { if (net) net.link.send({ t: 'pause', on: state === 'fight' ? 1 : 0 }); if (state === 'fight') { $('mt').textContent = 'Paused'; $('mp').textContent = net ? 'Your friend waits until you resume.' : T ? '' : 'Break two of three shrines to win the round.'; $('again').textContent = 'Resume'; show('pause'); } else if (state === 'pause') { clearInput(); show('fight'); } }
 
 /* ---------- one 60 Hz tick ---------- */

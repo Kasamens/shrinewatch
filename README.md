@@ -59,7 +59,8 @@ With a full bar, the ultimate button opens a call (`mix` in sim.js) and two diff
 
 ## New players, slow motion, vibration, invitations
 
-- First fight: `FIRST` in `training.js`, started by `startFirst` and ended by `firstOver` in `match.js`. The title screen leads with it until it is won or another mode is started (`newcomer` in `state.js`, `localStorage.esMet`). Also under Training, "Start with". It is not in the match stats.
+- Beginners: `Gentle` waits about three seconds between throws and rarely picks the best element (the first number of each list in `think`). `hint` in `hud.js` says what to do without energy or with a full ultimate bar, only against Gentle; the ultimate hint stops after two (`localStorage.esUlts`).
+- First fight: `FIRST` in `training.js`, started by `startFirst` and ended by `firstOver` in `match.js`. The title screen leads with it until it is won or another mode is started (`newcomer` in `state.js`, `localStorage.esMet`). Also under Training, "Start with". The match stats count it as its own mode, `first`.
 - Slow motion: `slow` and `late` in `state.js`. `update()` runs one step of the rules in three screen frames and drawing fills the gaps. Online only after the round is decided.
 - Ultimate sounds: `LAUNCH`, `LAND` and `layer()` in `fx.js` stack the same free recordings through a compressor and duck the music.
 - Vibration: `buzz()` in `fx.js`, only where the browser has it. No iPhone browser does, and Apple closed the known workaround in iOS 26.5.

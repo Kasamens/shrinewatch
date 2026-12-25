@@ -6,7 +6,7 @@ function react(e) {
   const P = g.p[e.i], px = i => X(RULES.playerX[i]), sx = i => X(RULES.shrineX[i]), y = l => LY[l] - 60, dir = e.i ? -1 : 1, v = view[e.i], hum = (n, vol, r) => demo() || play(n, vol, r);
   if (e.k === 'hop') { hum('hop', .4); buf[e.i].up = buf[e.i].down = 0; v.act = null; }
   if (e.k === 'wind') { v.act = null; hum('hop', .25, .7); }
-  if (e.k === 'empty') { v.empty = 24; hum('ui', .5, .6); }
+  if (e.k === 'empty') { v.empty = 24; v.lack = tick - v.lackAt < 180 ? v.lack + 1 : 1; v.lackAt = tick; hum('ui', .5, .6); }
   if (e.k === 'feint') { spark(px(e.i) + dir * 44, y(P.from), EC[e.el][0], 8, 4); floatText(px(e.i), y(P.from) - 70, 'Feint', '#c9c4d4', 22); }
   if (isHuman(e.i)) { if (e.k === 'block') buzz(18); if (e.k === 'hit') buzz(e.heavy ? 70 : 40); if (e.k === 'counter' && e.perfect || e.k === 'half') buzz(30); if (e.k === 'charged') buzz(12); if (e.k === 'launch') buzz([30, 30, 60]); }
   if (e.k === 'block') { v.act = null; v.block = 30; v.white = .6; hum('clash', .6, .6); freeze = Math.max(freeze, 4); quake(3); impact(e.el, px(e.i) + dir * 78, y(e.lane), 2.6, !e.i); spark(px(e.i) + dir * 46, y(e.lane), '#fff', 10, 6); floatText(px(e.i), y(e.lane) - 74, 'Blocked', '#d8e4f4', 22); }
@@ -21,6 +21,7 @@ function react(e) {
   if (e.k === 'pick') { hum('charged', .5, 1.2); spark(px(e.i), y(P.lane), EC[e.el][2], 10); }
   if (e.k === 'ult') { act(e.i, 'ult', 60); hum('ult', .9); if (!demo()) cut = { ...e, t: 0 }; }
   if (e.k === 'quake') { if (!demo()) layer(landing('earth+earth')); quake(18); buzz(120); for (const l of liveLanes(g)) for (const o of [-20, 70]) anim('earth_spike', sx(1 - e.i) + dir * -o, LY[l] - BASE.earth_spike * 2.6, 2.6, 0, 8, 4, !!e.i); }
+  if (e.k === 'launch' && isHuman(e.i) && pick.mode !== 'two') launched();
   if (e.k === 'launch' && !demo()) layer(LAUNCH[e.key]);
   if (e.k === 'launch' && e.key !== 'earth+earth') { for (const el of new Set(e.key.split('+'))) { spark(px(e.i) + dir * 60, y(P.lane), EC[el][2], 16, 9); } if (e.key === 'fire+fire') shiftFlash = Math.max(shiftFlash, .4); quake(12); }
   if (e.k === 'slide') { hum('shoot_air', .6, .6); spark(X(e.x), y(e.lane), EC.air[2], 14, 8); }

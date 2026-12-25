@@ -180,7 +180,7 @@ function step(g, inp) {
 /* Computer player. It presses the same buttons a person has, and only sees a wind-up after a reaction delay. level 0 (gentle) to 3 (fierce). */
 const newBrain = level => ({ level, wait: 20, hold: 0, bait: 0, saw: 0, sw: 0, swAt: -1 });
 function think(b, g, i, rnd = Math.random) {
-  const p = g.p[i], q = g.p[1 - i], L = b.level, C = CLANS[p.clan], skill = [0.2, 0.5, 0.75, 0.95][L], delay = [40, 24, 17, 12][L];
+  const p = g.p[i], q = g.p[1 - i], L = b.level, C = CLANS[p.clan], skill = [0.08, 0.5, 0.75, 0.95][L], delay = [34, 24, 17, 12][L];
   const pick = a => a[Math.floor(rnd() * a.length)], go = l => l < p.lane ? { up: 1 } : { down: 1 };
   b.saw = q.wind ? b.saw + 1 : 0;
   if (p.swT > 0) { // a perfect counter: decide once whether to switch, and a moment later do it
@@ -201,7 +201,7 @@ function think(b, g, i, rnd = Math.random) {
   }
   if (p.stun || p.rec || p.mv || b.wait-- > 0) return {};
   b.wait = Math.round([16, 10, 6, 3][L] * (0.6 + rnd() * 0.8));
-  const start = (el, hold = 0, bait = 0) => { b.hold = hold ? THROW[el].start + hold : 0; b.bait = bait; b.wait += [26, 16, 8, 4][L]; return { throw: el, hold: hold ? el : null }; };
+  const start = (el, hold = 0, bait = 0) => { b.hold = hold ? THROW[el].start + hold : 0; b.bait = bait; b.wait += [170, 16, 8, 4][L]; return { throw: el, hold: hold ? el : null }; };
   if (p.ult >= 100 && !here && (q.stun || q.rec || q.energy < 2 && rnd() < skill || rnd() < 0.1 * skill)) return { ult: 1 };
   if (here) { // counter it, step aside from a charged one, or stand and block
     const may = q.swT > 0 && q.swId === here.s.id && rnd() < skill * 0.5 ? q.clan : here.s.el; // it may still switch: sometimes answer that instead
@@ -221,7 +221,7 @@ function think(b, g, i, rnd = Math.random) {
     const score = l => value(l, best(l)) * 0.06 + (l === q.lane ? -0.5 : 0.3) + (1 - g.s[1 - i][l].hp / g.s[1 - i][l].max) * 1.2 + rnd() * 1.6;
     const l = liveLanes(g).sort((x, y) => score(y) - score(x))[0]; return l !== undefined && l !== p.lane && rnd() < 0.12 ? go(l) : {}; }
   if (rnd() < skill * 0.18) return start(pick(ELEMENTS), 0, 1);
-  const el = rnd() < 0.2 + skill * 0.4 ? best(p.lane) : pick(ELEMENTS), charge = q.lane === p.lane && !q.wind ? 0.12 + skill * 0.25 : 0.06;
+  const el = rnd() < (L ? 0.2 + skill * 0.4 : 0.05) ? best(p.lane) : pick(ELEMENTS), charge = q.lane === p.lane && !q.wind ? 0.12 + skill * 0.25 : 0.06;
   return start(el, rnd() < charge ? RULES.chargeTime + 2 : 0);
 }
 if (typeof module !== 'undefined') module.exports = { clanSuper, mateOf, layout, newRound, step, newBrain, think, lost, hpSum, liveLanes, sudden };

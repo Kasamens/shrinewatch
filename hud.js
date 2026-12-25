@@ -24,7 +24,12 @@ function compass() { const near = helped() && g.shots.filter(s => s.o === 1 && !
  
   if (padsOn()) return pads(inc); c.save(); c.translate(W / 2, H - 40);
   ['water', 'air', 'earth', 'fire'].forEach((e, n) => { const x = (n - 1.5) * 72, y = 0, on = held[0] === e, low = g.p[0].energy < 1, tip = inc && inc.includes(e); c.fillStyle = tip ? '#ffd25a' : on ? '#fff' : INK; c.fillRect(x - 33, y - 24, 66, 48); c.fillStyle = '#2b2636'; c.fillRect(x - 29, y - 20, 58, 40); icon(c, e, x + 11, y, 36); arrow(x - 17, y, ARROW[e], EC[e][2]); if (low) { c.fillStyle = '#17141f99'; c.fillRect(x - 29, y - 20, 58, 40); } }); c.restore(); }
-function hud() {
+/* a short hint beside a beginner's own fighter: when they keep throwing without energy, and until they have launched two ultimates */
+function hint() { if (!helped() || T || phase !== 'play') return; const p = g.p[0], v = view[0], short = v.lack > 1 && tick - v.lackAt < 120;
+  const s = p.mix ? ulted > 1 || p.mix.b ? '' : p.mix.a ? 'Now a second element' : 'Pick two elements' : short ? 'Out of energy. Wait for the bars to refill' : p.ult >= 100 && ulted < 2 ? `Ultimate ready! ${touch ? 'Draw a circle' : 'Press Space'}` : ''; if (!s) return;
+  const x = X(RULES.playerX[0]) + 44, y = v.y - 121, col = short && !p.mix ? '#ff8a5a' : '#ffd25a'; c.font = '600 26px "Pixelify Sans",monospace'; const w = Math.ceil(c.measureText(s).width) + 28;
+  c.fillStyle = col; c.fillRect(x - 8, y - 4, 8, 8); c.fillRect(x, y - 22, w, 44); c.fillStyle = '#2b2636'; c.fillRect(x + 3, y - 19, w - 6, 38); label(c, s, x + 14, y + 8, 26, '#fff3d0', 'left'); }
+function hud() { hint();
   for (const i of [0, 1]) { const p = g.p[i], E = EC[p.clan], f = CLANS[p.clan], x = i ? W - 24 : 24, d = i ? -1 : 1, al = i ? 'right' : 'left', full = p.ult >= 100;
     label(c, f.hero, x, 46, 38, E[0], al); const nw = c.measureText(f.hero).width + 14;
     label(c, pick.mode === 'two' ? `player ${i + 1}` : i ? net ? 'friend' : 'rival' : 'you', x + d * nw, 46, 20, '#fff3d0', al); if (!full && !(T && touch)) label(c, f.name, x + d * 300, 106, 20, E[2], i ? 'left' : 'right');

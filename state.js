@@ -11,6 +11,9 @@ try { Object.assign(pick, JSON.parse(localStorage.esPick2 || '{}')); } catch { }
 /* someone who has never played on this device; gets the first fight on the title screen */
 let newcomer = true; try { newcomer = (localStorage.esMet ||= localStorage.esPick2 ? '1' : '0') === '0'; } catch { }
 const met = () => { newcomer = false; try { localStorage.esMet = '1'; } catch { } };
+/* how many ultimates this player has launched on this device; after two the hint for it stays away (see hint in hud.js) */
+let ulted = 0; try { ulted = +localStorage.esUlts || 0; } catch { }
+const launched = () => { ulted++; try { localStorage.esUlts = ulted; } catch { } };
 const save = () => { try { localStorage.esPick2 = JSON.stringify(pick); } catch { } };
 
 let net = null; // the online match, when there is one (see online-match.js)

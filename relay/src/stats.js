@@ -1,10 +1,11 @@
 /* Anonymous match summaries. One row per match and one per fighter in it. No names, no addresses, nothing that tells players apart. */
 import { DurableObject } from 'cloudflare:workers';
 
-const EL = ['fire', 'water', 'air', 'earth'], MODES = ['arcade', 'cpu', 'two', 'online', 'train'], ENDS = ['finished', 'quit', 'left', 'lost'], VIA = ['direct', 'own', 'public'];
+const EL = ['fire', 'water', 'air', 'earth'], MODES = ['arcade', 'cpu', 'two', 'online', 'train', 'first'], ENDS = ['finished', 'quit', 'left', 'lost'], VIA = ['direct', 'own', 'public'];
 export const COUNTS = ['fire', 'water', 'air', 'earth', 'charged', 'counter', 'perfect', 'block', 'hit', 'crush', 'feint', 'ult', 'empty', 'hop'];
 /* newer numbers, in the order the game sends them (MORE in the game's stats.js explains each); empty for matches from before they existed */
-export const MORE = [...['ans', 'blk', 'hit', 'dmg', 'brk'].flatMap(k => EL.map(e => k + '_' + e)), 'dmg_burn', 'brk_burn', 'brk_ult', 'u_behind', 'u_even', 'u_ahead', 'u_secs', 'u_land', 'u_count', 'u_dmg'];
+export const MORE = [...['ans', 'blk', 'hit', 'dmg', 'brk'].flatMap(k => EL.map(e => k + '_' + e)), 'dmg_burn', 'brk_burn', 'brk_ult', 'u_behind', 'u_even', 'u_ahead', 'u_secs', 'u_land', 'u_count', 'u_dmg', 'switched'];
+const OLDER = MORE.length - 1; // games from before the first fight was counted send all but the last of these
 const AT = ['won_1', 'won_2', 'broken_1', 'broken_2']; // the score when the match ended: rounds won, and shrines lost in the open round
 const SCORE = '((m.won_1 - m.won_2) * 10 + m.broken_2 - m.broken_1)'; // above 0: side 1 is ahead
 /* The free plan allows 100,000 written and 5 million read rows a day for the whole account, and past that the match relay would stop too. So this keeps well below. */
@@ -23,7 +24,7 @@ export function clean(x) {
   if (Object.values(m).some(v => typeof v === 'number' && Number.isNaN(v))) return null;
   for (const s of x.sides) { if (!s || !one(s.clan, EL) || !int(s.human, 0, 1) || !Array.isArray(s.n) || s.n.length !== COUNTS.length || s.n.some(v => !int(v, 0, 6 * x.secs + 20))) return null;
     const pads = maybe(s.pads, 0, 3), fps = maybe(s.fps, 0, 250), slow = maybe(s.slow, 0, 1000); if ([pads, fps, slow].some(Number.isNaN)) return null;
-    if (more && (!Array.isArray(s.x) || s.x.length !== MORE.length || s.x.some((v, i) => !int(v, 0, /^(dmg|u_dmg|u_secs)/.test(MORE[i]) ? 40 * x.secs + 1000 : 6 * x.secs + 20)))) return null;
+    if (more && (!Array.isArray(s.x) || s.x.length !== MORE.length && s.x.length !== OLDER || s.x.some((v, i) => !int(v, 0, /^(dmg|u_dmg|u_secs)/.test(MORE[i]) ? 40 * x.secs + 1000 : 6 * x.secs + 20)))) return null;
     m.sides.push({ clan: s.clan, human: s.human, pads, fps, slow, n: s.n, x: more ? s.x : null }); }
   return m;
 }
@@ -47,7 +48,7 @@ export class Stats extends DurableObject {
     const old = this.all('SELECT end, secs FROM matches WHERE id = ?', m.id)[0], rank = e => ENDS.length - ENDS.indexOf(e), known = this.all('SELECT side, pads, fps, slow FROM sides WHERE id = ? ORDER BY side', m.id), put = (table, row) => { const k = Object.keys(row); this.sql.exec(`INSERT OR REPLACE INTO ${table} (${k.join()}) VALUES (${k.map(() => '?').join()})`, ...Object.values(row)); };
     this.ctx.storage.transactionSync(() => {
       if (!old || rank(m.end) > rank(old.end) || m.end === old.end && m.end !== 'finished' && m.secs >= old.secs) {
-        const { id, ver, mode, end, secs, rounds, win, level, step, lesson, skipped, via, trip, wait, run } = m, named = (keys, v) => Object.fromEntries(keys.map((k, i) => [k, v ? v[i] : null]));
+        const { id, ver, mode, end, secs, rounds, win, level, step, lesson, skipped, via, trip, wait, run } = m, named = (keys, v) => Object.fromEntries(keys.map((k, i) => [k, v?.[i] ?? null]));
         put('matches', { id, hour, ver, mode, end, secs, rounds, win, level, step, lesson, skipped, via, trip, wait, run, ...named(AT, m.at) });
         m.sides.forEach((s, side) => put('sides', { id, side, clan: s.clan, human: s.human, pads: s.pads ?? known[side]?.pads ?? null, fps: s.fps ?? known[side]?.fps ?? null, slow: s.slow ?? known[side]?.slow ?? null, ...named(COUNTS, s.n), ...named(MORE, s.x) }));
         (m.r || []).forEach(([win, secs, sudden, first], nr) => put('rounds', { id, nr, win, secs, sudden, first }));
@@ -64,9 +65,9 @@ export class Stats extends DurableObject {
   report(days, mode) { return this.lookup(days + mode, () => this.count(days, mode)); }
   csv() { return this.lookup('csv', () => this.table()); }
   count(days, mode, now = Date.now()) {
-    const from = days ? Math.floor(now / 36e5) - days * 24 : 0, one = MODES.includes(mode), A = one ? [from, mode] : [from], W = `m.hour >= ?${one ? ' AND m.mode = ?' : ''}`, fight = W + " AND m.mode <> 'train'", J = 'FROM sides s JOIN matches m ON m.id = s.id', q = (s, ...a) => this.all(s, ...(a.length ? a : A));
+    const from = days ? Math.floor(now / 36e5) - days * 24 : 0, one = MODES.includes(mode), A = one ? [from, mode] : [from], W = `m.hour >= ?${one ? ' AND m.mode = ?' : ''}`, fight = W + " AND m.mode NOT IN ('train', 'first')", J = 'FROM sides s JOIN matches m ON m.id = s.id', q = (s, ...a) => this.all(s, ...(a.length ? a : A));
     const mid = (col, w) => { const n = q(`SELECT count(*) n FROM matches m WHERE ${w} AND ${col} IS NOT NULL`)[0].n; return n ? q(`SELECT ${col} v FROM matches m WHERE ${w} AND ${col} IS NOT NULL ORDER BY ${col} LIMIT 1 OFFSET ${n >> 1}`)[0].v : null; };
-    const per = `count(*) n, sum(m.secs) secs, ${COUNTS.map(c => `sum(s.${c}) ${c}`).join(', ')}`;
+    const per = `count(*) n, sum(m.secs) secs, ${COUNTS.map(c => `sum(s.${c}) ${c}`).join(', ')}, sum(s.switched) switched, sum(CASE WHEN s.switched IS NOT NULL THEN s.perfect END) switchable`;
     return {
       total: q(`SELECT count(*) n FROM matches m WHERE ${W}`)[0].n, first: this.all('SELECT min(hour) h FROM matches')[0].h,
       days: q(`SELECT m.hour / 24 d, count(*) n FROM matches m WHERE ${W} GROUP BY 1 ORDER BY 1`),
@@ -80,6 +81,7 @@ export class Stats extends DurableObject {
         sum(m.end = 'finished' AND s.human = 1 AND o.human = 1 AND o.clan <> s.clan) n, sum(m.end = 'finished' AND s.human = 1 AND o.human = 1 AND o.clan <> s.clan AND m.win = s.side) won ${J} JOIN sides o ON o.id = s.id AND o.side = 1 - s.side WHERE ${fight} GROUP BY 1`),
       moves: q(`SELECT CASE WHEN m.win = s.side THEN 'won' ELSE 'lost' END k, ${per} ${J} WHERE ${fight} AND s.human = 1 AND m.end = 'finished' AND m.win < 2 GROUP BY 1`),
       training: q(`SELECT m.lesson k, count(*) n, sum(m.skipped) skipped FROM matches m WHERE ${W} AND m.mode = 'train' GROUP BY 1 ORDER BY 1`),
+      first: q(`SELECT m.lesson k, count(*) n, sum(m.end = 'finished' AND m.win = 0) won, sum(m.end = 'finished' AND m.win <> 0) lost, sum(m.end <> 'finished') stopped, sum(m.run > 0) again FROM matches m WHERE ${W} AND m.mode = 'first' GROUP BY 1 ORDER BY 1`),
       online: q(`SELECT m.via k, count(*) n, sum(m.end = 'lost') lost, avg(m.wait) wait, avg(m.trip) trip FROM matches m WHERE ${W} AND m.mode = 'online' GROUP BY 1 ORDER BY 2 DESC`),
       /* from here on only matches that have the newer numbers */
       again: q(`SELECT m.mode k, sum(m.end = 'finished') done, sum(m.run > 0) again, max(m.run) + 1 longest FROM matches m WHERE ${fight} AND m.run IS NOT NULL GROUP BY 1 ORDER BY 2 DESC`),
