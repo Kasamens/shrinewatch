@@ -17,11 +17,14 @@ function iconURL(el) { const q = document.createElement('canvas'); q.width = q.h
 
 const BASE = {}; for (const k of ['water_geyser', 'tornado', 'earth_spike']) BASE[k] = Math.max(...SPR.magic[k].map(f => f[5] + f[3]));
 const BOLT = { fire: 'fire_ball', water: 'water', air: 'wind', earth: 'rocks' };
+/* the glow of a perfect charge: the same picture again, larger and added as light */
+function shine(c, anim, n, x, y, z, flip, tick) { const beat = calm ? .5 : .5 + .5 * Math.sin(tick / 3); c.save(); c.globalCompositeOperation = 'lighter';
+  for (const [size, a] of [[1, .7], [1.35, .4 + .15 * beat], [1.8 + .15 * beat, .22]]) { c.globalAlpha = a; frame(c, 'magic', anim, n, x, y, z * size, flip); } c.restore(); }
 function shot(c, s, x, y, ground, tick) {
   const flip = s.v < 0;
   if (s.kind === 'combo') return combo(c, s, x, ground, tick);
   const z = s.kind === 'charged' ? 3.4 : 2.3;
-  frame(c, 'magic', BOLT[s.el], (tick / 4 | 0) % 5, x, y, z * (s.perfect && !s.sw ? 1.25 : 1), flip); }
+  frame(c, 'magic', BOLT[s.el], (tick / 4 | 0) % 5, x, y, z * (s.perfect && !s.sw ? 1.25 : 1), flip); if (s.prime) shine(c, BOLT[s.el], (tick / 4 | 0) % 5, x, y, z, flip, tick); }
 
 function crystal(c, el, x, y, t, size) { const row = ELEMENTS.indexOf(el); c.save(); c.imageSmoothingEnabled = false; c.drawImage(IMG.crystals, (Math.floor(t) % 24) * 64, row * 64, 64, 64, Math.round(x - size / 2), Math.round(y - size / 2), size, size); c.restore(); }
 const plinth = (c, x, y, flip) => { c.save(); c.translate(x, y); if (flip) c.scale(-1, 1); c.imageSmoothingEnabled = false; c.drawImage(IMG.stone, 310, 0, 110, 64, -42, -46, 84, 49); c.restore(); };

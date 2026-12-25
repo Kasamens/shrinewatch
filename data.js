@@ -52,6 +52,9 @@ const RULES = {
   blockCost: 0.5, feintBack: 0.5,       // blocking costs energy; a feint gives half the throw's cost back
   counterEnergy: 1, perfectEnergy: 1.5, punishEnergy: 1, // reading the rival pays energy back
   chargeTime: 26, chargeMax: 80, chargePow: 1.7, chargeSpeed: 1.15,
+  perfectCharge: 8, chargeLow: 1.25, // short on purpose: a shrine's help moves the full charge by 6 frames, so each lane needs its own timing. Let go within this many frames of a full charge and it hits with all of chargePow, and glows; after that the power sinks to chargeLow at chargeMax
+  shrineCharge: 0.75, // charging the element of your own shrine in the lane you stand in takes this share of chargeTime
+  throwCap: 35, // the most one throw does to a shrine before sudden death, so that none breaks a full one (42) alone, burn included; ultimates are not capped
   stun: 46, crushStun: 38, blockStun: 9, safe: 40, comboScale: 0.75,
   ultDeal: 0.5, ultTake: 0.5, ultCounter: 6, ultPerfect: 12, ultPunish: 6,
   playerX: [190, 810], shrineX: [70, 930],

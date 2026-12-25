@@ -1,5 +1,9 @@
 /* Draws one frame of the fight: arena, shrines, fighters, shots, effects. */
 /* ---------- drawing ---------- */
+/* a shrine that helps its fighter charge: the crystal shines and grows until the charge is ready (sparks: see lend in reactions.js) */
+const lends = (i, l) => phase === 'play' && g.p[i].lane === l && boosted(g.p[i]) && g.p[i].charge < g.p[i].need + RULES.perfectCharge;
+function lending(p, el, x, y, t) { const k = Math.min(1, (p.wt + p.charge) / (THROW[p.wind].start + p.need)), beat = calm ? .5 : .5 + .5 * Math.sin(tick / 3); c.save(); c.globalCompositeOperation = 'lighter';
+  c.globalAlpha = .55 + .35 * beat; crystal(c, el, x, y, t, 96 * (1.05 + .1 * k)); c.globalAlpha = .25 + .25 * k; crystal(c, el, x, y, t, 96 * (1.35 + .35 * k + .08 * beat)); c.restore(); }
 let bg, bgFor, mood = 0;
 function paintArena() { if (imagesLeft) return; bg = document.createElement('canvas'); bg.width = Math.min(1800, cv.width || W); bg.height = Math.round(bg.width * H / W); const b = bg.getContext('2d'); b.scale(bg.width / W, bg.height / H); bgFor = W + 'x' + H; backdrop(b, W, H, arena); }
 function render() {
@@ -11,13 +15,13 @@ function render() {
   for (let l = 0; l < 3; l++) if (drop[l] < 1) { ledge(c, fallY(l), false, W, edge); ledge(c, fallY(l), true, W, edge); }
   for (const i of [0, 1]) for (let l = 0; l < 3; l++) { if (drop[l] >= 1) continue; const s = g.s[i][l], x = X(RULES.shrineX[i]), y = fallY(l), k = s.hp / s.max, warn = g.shift < RULES.shiftWarn && phase === 'play';
     plinth(c, x, y, i); if (s.hp <= 0) continue; icon(c, s.el, x, y - 20, 32); const low = k < .35 && !calm ? rand(-2, 2) : 0;
-    c.globalAlpha = warn && tick % 16 < 6 ? .35 : 1; crystal(c, s.el, x + low, y - 84 + Math.sin(tick / 26 + l) * 4, tick / (3 + 4 * k) + l * 7, 96 * (1 + shiftFlash * .4)); c.globalAlpha = 1; }
+    c.globalAlpha = warn && tick % 16 < 6 ? .35 : 1; crystal(c, s.el, x + low, y - 84 + Math.sin(tick / 26 + l) * 4, tick / (3 + 4 * k) + l * 7, 96 * (1 + shiftFlash * .4)); c.globalAlpha = 1; if (lends(i, l)) lending(g.p[i], s.el, x + low, y - 84 + Math.sin(tick / 26 + l) * 4, tick / (3 + 4 * k) + l * 7); }
   for (const i of [0, 1]) for (const l of liveLanes(g)) plate(i, l, g.s[i][l]);
   g.p.forEach((p, i) => { const v = view[i], k = p.mv ? 1 - (p.mv - late) / p.mvT : 1, at = lerp(LY[p.from], LY[p.lane], k * k * (3 - 2 * k)) - (p.mv ? Math.sin(k * Math.PI) * 26 : 0), x = X(RULES.playerX[i]), y = v.y = net?.on && i && v.y !== undefined ? lerp(v.y, at, .5) : at; // the friend's hops show up late, so ease them in
     if (g.dead[p.lane] && !p.mv) return;
     frame(c, p.clan, v.an, v.n || 0, x - (i ? -1 : 1) * 16 * (v.block / 30) ** 2 + (p.stun && !calm ? Math.sin(tick * 1.9) * 2 : 0), y + 2, 3, !!i, v.white > .4);
-    if (p.wind) { const T = THROW[p.wind], z = .5 + Math.min(1, p.wt / T.start) * 1.2 + Math.min(1, p.charge / RULES.chargeTime) * 1.5; // the tell: which element, and how big
-      frame(c, 'magic', BOLT[p.wind], (tick / 4 | 0) % 5, x + (i ? -46 : 46), y - 60, z, !!i); icon(c, p.wind, x, y - 158, 36); if (p.charge >= RULES.chargeTime && tick % 8 < 4) { c.fillStyle = '#fff'; c.fillRect(x - 22, y - 180, 44, 3); c.fillRect(x - 22, y - 139, 44, 3); } }
+    if (p.wind) { const T = THROW[p.wind], z = .5 + Math.min(1, p.wt / T.start) * 1.2 + (p.charge < p.need ? p.charge / p.need : .35 + .65 * (chargePower(p) - RULES.chargeLow) / (RULES.chargePow - RULES.chargeLow)) * 1.5, now = primed(p); // the tell: which element, and how big
+      frame(c, 'magic', BOLT[p.wind], (tick / 4 | 0) % 5, x + (i ? -46 : 46), y - 60, z, !!i); if (now) shine(c, BOLT[p.wind], (tick / 4 | 0) % 5, x + (i ? -46 : 46), y - 60, z, !!i, tick); icon(c, p.wind, x, y - 158, 36); if (p.charge > 0 && p.charge < p.need + RULES.perfectCharge) { const r = 24 + 30 * (1 - Math.min(1, p.charge / p.need)), h = now ? 6 : 3; c.fillStyle = now ? '#ffd25a' : '#fff3d0'; for (const e of [-r, r - h]) { c.fillRect(x - r, y - 158 + e, 2 * r, h); c.fillRect(x + e, y - 158 - r, h, 2 * r); } } /* a frame closes in on the icon and turns gold: let go now */ }
     if (p.mix) mixing(c, p, i, x, y, tick);
     if (!demo() && phase === 'play') orbs(p, v, x, y - 126); });
   for (const s of g.shots) shot(c, s, X(s.x + s.v * late), LY[s.lane] - 60, LY[s.lane] + 4, tick);

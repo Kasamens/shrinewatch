@@ -31,6 +31,15 @@ Normal throw < block < charged throw < quick throw into the charge. Moving durin
 After a perfect counter (`counterWon` in sim.js) the fighter has `switchTime` frames (`swT`, for shot `swId`) to press their clan's element. `step` then turns that shot into a free charged one of that element with `switchPow` and `switchSpeed`, instead of the perfect bonus, and the press starts no throw. If it was the clan's element already it only gets charged and never loses power. It closes on a stun, on calling an ultimate, or when the shot is gone. Volta's `mend` went from 2.2 to 4 with it, because rounds have fewer counters now.
 The computer decides in `think` (`b.sw`, `b.swAt`) and sometimes answers the element a shot may turn into. `canSwitch` in draw.js shows the prompt. In the match stats a switched shot counts as the throw it began as (`was`).
 
+## The shrine charge
+
+Charging the element of your own shrine in the lane you stand in takes `shrineCharge` (3/4) of `chargeTime`: 20 frames instead of 26. `chargeNeed` in sim.js works it out once, when the wind-up starts (`p.need`), so a shrine shift in mid-charge changes nothing. `boosted(p)` says that a shrine is helping; `lending` in draw.js and `lend` in reactions.js show it. The computer charges more often there, likes such lanes, and answers or guards against a rival who does it (`think`).
+`throwCap` is the most one throw does to a shrine before sudden death, so that none breaks a full one alone, not even with Kajin's burn. Ultimates are not capped.
+
+## The perfect charge
+
+For `perfectCharge` frames after a charge is full (`primed` in sim.js) letting go gives all of `chargePow`, and the shot is marked `prime` and glows (`shine` in art.js). After that `chargePower` sinks evenly to `chargeLow` at `chargeMax`, when the throw goes off by itself. A late charge still breaks a guard and still beats a normal throw. The window is 8 frames and a helping shrine moves it by 6, so aiming at the middle of one misses the other: the lane decides the timing. The frame that closes in on the icon (draw.js) shows it coming. The free charged shot of the perfect counter switch is not held, so it keeps its own power and never glows.
+
 ## Who made the art and sound
 - Fighters: "Elementals" (Fire Knight, Water Priestess, Wind Hashashin, Ground Monk), free versions, by chierit, https://chierit.itch.io/ , CC BY 4.0. Frames cut and repacked.
 - Shrines: "Free Dark Crystal Shrine" by Frakassets, CC BY 4.0. Recoloured into four elements.

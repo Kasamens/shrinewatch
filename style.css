@@ -82,6 +82,6 @@ body.training:not(.first) #mp{display:none}[data-set=turn]{min-width:44px;paddin
 #title.new nav>#firstBtn{grid-column:1/-1!important}
 .send{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.send button{font-size:22px;min-height:52px}.send button:first-child{background:var(--hot);color:var(--ink)}
 
-.perks:not([hidden]){display:grid;grid-template-columns:1fr 1.9fr;gap:36px}.perks h3{color:var(--paper)}#finer{columns:2;column-gap:32px}#finer li{break-inside:avoid}#clanPerks img{width:24px;height:24px;vertical-align:middle;margin:-4px 6px 0 0;image-rendering:pixelated}
+.perks:not([hidden]){display:grid;grid-template-columns:1fr 1.9fr;gap:36px}.perks h3{color:var(--paper)}#finer{columns:2;column-gap:32px}#finer li{break-inside:avoid}#how .perks li{font-size:19px;line-height:1.25;margin-bottom:9px}#clanPerks img{width:24px;height:24px;vertical-align:middle;margin:-4px 6px 0 0;image-rendering:pixelated}
 @container (max-width:640px){.perks:not([hidden]){grid-template-columns:1fr}#finer{columns:1}}
-@container (max-height:480px) and (orientation:landscape){.perks:not([hidden]){gap:22px;grid-template-columns:1fr 2.3fr}.perks h3{font-size:17px;margin-bottom:2px}#finer{column-gap:18px}#how .perks li{font-size:15px;line-height:1.12;margin-bottom:4px}#clanPerks img{width:20px;height:20px}}
+@container (max-height:480px) and (orientation:landscape){.perks:not([hidden]){gap:22px;grid-template-columns:1fr 3.2fr}.perks h3{font-size:17px;margin-bottom:2px}#finer{column-gap:18px}#how .perks li{font-size:14px;line-height:1.08;margin-bottom:3px}#clanPerks img{width:20px;height:20px}}

@@ -7,7 +7,7 @@ const layout = k => { const a = [0, 1, 2].map(l => ELEMENTS[(k + l * (k % 2 ? 1 
 
 /* last: the round before in the same match, whose ultimate bars carry over */
 function newRound(c0, c1, start = 0, last = null) {
-  const player = clan => ({ clan, lane: 1, from: 1, mv: 0, mvT: 1, wind: null, wt: 0, charge: 0, rec: 0, energy: RULES.energy, want: null, wantT: 0, stun: 0, safe: 0, combo: 0, ult: 0, quake: 0, mix: null, swId: 0, swT: 0 });
+  const player = clan => ({ clan, lane: 1, from: 1, mv: 0, mvT: 1, wind: null, wt: 0, charge: 0, need: 0, rec: 0, energy: RULES.energy, want: null, wantT: 0, stun: 0, safe: 0, combo: 0, ult: 0, quake: 0, mix: null, swId: 0, swT: 0 });
   const els = layout(start);
   const p = [player(c0), player(c1)]; if (last) p.forEach((q, i) => q.ult = last.p[i].ult * RULES.ultCarry);
   return { t: RULES.roundTime, shift: RULES.shiftEvery, k: start, dead: [0, 0, 0], shots: [], over: null, ev: [], id: 0,
@@ -21,6 +21,12 @@ const hpSum = (g, i) => g.s[i].reduce((a, s) => a + Math.max(0, s.hp), 0);
 const sudden = g => g.t >= RULES.suddenDeath ? 1 : 1 + (1 - g.t / RULES.suddenDeath) * RULES.suddenMax;
 const versus = (el, shrine) => beats(el, shrine) ? RULES.weakShrine : el === shrine ? RULES.sameShrine : 1;
 const throwPow = (clan, el) => THROW[el].pow * (clan === el ? RULES.ownElement : 1);
+/* frames a fighter has to charge this element: fewer when their own shrine in this lane has it too */
+const chargeNeed = (g, i, el) => { const s = g.s[i][g.p[i].lane]; return s.hp > 0 && s.el === el ? Math.round(RULES.chargeTime * RULES.shrineCharge) : RULES.chargeTime; };
+const boosted = p => !!p.wind && p.need < RULES.chargeTime;
+/* a charge is perfect for a moment after it is full, then it fades */
+const primed = p => !!p.wind && p.charge >= p.need && p.charge < p.need + RULES.perfectCharge;
+const chargePower = p => { const R = RULES, late = p.charge - p.need - R.perfectCharge; return p.charge < p.need ? 1 : late < 0 ? R.chargePow : R.chargePow - (R.chargePow - R.chargeLow) * Math.min(1, late / (R.chargeMax - p.need - R.perfectCharge)); };
 const weakest = (g, i) => g.s[i].filter(s => s.hp > 0).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
 
 function moveTo(g, i, lane, time) { const p = g.p[i]; p.from = p.lane; p.lane = lane; p.mv = p.mvT = time; p.wind = null; p.mix = null; p.charge = 0; p.rec = 0; g.ev.push({ k: 'hop', i }); }
@@ -87,7 +93,7 @@ function step(g, inp) {
     if (p.swT > 0) { // a perfect counter just now: the clan's element turns that shot into a charged one, instead of the perfect bonus and instead of a new throw
       const s = g.shots.find(s => s.id === p.swId && s.pow > 0 && !s.hit); p.swT--;
       if (!s || p.stun || p.mix) p.swT = 0;
-      else if (pressed === p.clan) { const from = s.el; s.pow = from === p.clan ? Math.max(s.pow, R.switchPow) : R.switchPow; s.el = p.clan; s.kind = 'charged'; s.v = dir * R.switchSpeed; s.sw = s.x; s.was = from;
+      else if (pressed === p.clan) { const from = s.el; s.pow = from === p.clan ? Math.max(s.pow, R.switchPow) : R.switchPow; s.el = p.clan; s.kind = 'charged'; s.v = dir * R.switchSpeed; s.sw = s.x; s.was = from; s.prime = 0;
         p.swT = 0; pressed = null; if (p.want === p.clan) { p.want = null; p.wantT = 0; } g.ev.push({ k: 'switch', i, x: s.x, lane: s.lane, el: s.el, from }); }
     }
     if (pressed) { p.want = pressed; p.wantT = 16; } else if (!p.stun && p.wantT > 0 && --p.wantT === 0) p.want = null; // slightly early presses still count
@@ -117,12 +123,12 @@ function step(g, inp) {
     if (p.wind) { // winding up; keep holding to charge, let go to throw, move to feint
       const T = THROW[p.wind];
       if (++p.wt < T.start) return;
-      if (k.hold === p.wind && p.charge < R.chargeMax) { if (++p.charge === R.chargeTime) g.ev.push({ k: 'charged', i, el: p.wind }); return; }
-      const big = p.charge >= R.chargeTime;
-      shoot(p.lane, p.wind, throwPow(p.clan, p.wind) * (big ? R.chargePow : 1), T.speed * (big ? R.chargeSpeed : 1), big ? 'charged' : 'shot');
-      p.rec = Math.round(T.rec * c.rec); g.ev.push({ k: 'throw', i, el: p.wind, big, rec: p.rec }); p.wind = null; p.charge = 0;
+      if (k.hold === p.wind && p.charge < R.chargeMax) { if (++p.charge === p.need) g.ev.push({ k: 'charged', i, el: p.wind, shrine: boosted(p) }); return; }
+      const big = p.charge >= p.need, prime = primed(p);
+      shoot(p.lane, p.wind, throwPow(p.clan, p.wind) * chargePower(p), T.speed * (big ? R.chargeSpeed : 1), big ? 'charged' : 'shot'); if (prime) g.shots.at(-1).prime = 1;
+      p.rec = Math.round(T.rec * c.rec); g.ev.push({ k: 'throw', i, el: p.wind, big, prime, rec: p.rec }); p.wind = null; p.charge = 0;
     } else if (p.want) {
-      if (p.energy >= 1) { p.energy--; p.wind = p.want; p.wt = 0; p.charge = 0; g.ev.push({ k: 'wind', i, el: p.wind }); } else g.ev.push({ k: 'empty', i });
+      if (p.energy >= 1) { p.energy--; p.wind = p.want; p.wt = 0; p.charge = 0; p.need = chargeNeed(g, i, p.wind); g.ev.push({ k: 'wind', i, el: p.wind }); } else g.ev.push({ k: 'empty', i });
       p.want = null; p.wantT = 0;
     }
   });
@@ -165,7 +171,7 @@ function step(g, inp) {
       }
     }
     if (past(R.shrineX[i])) {
-      const sh = g.s[i][s.lane], rate = versus(s.el, sh.el), dmg = s.pow * rate * sudden(g), burn = CLANS[g.p[s.o].clan].burn;
+      const sh = g.s[i][s.lane], rate = versus(s.el, sh.el), dmg = (s.kind === 'combo' ? s.pow * rate : Math.min(R.throwCap, s.pow * rate)) * sudden(g), burn = CLANS[g.p[s.o].clan].burn;
       { const m = s.kind === 'combo' && mateOf(g, s); hurtShrine(g, i, s.lane, dmg, s.el, rate, s.kind !== 'combo' ? undefined : s.clan ? comboKey(s.el, s.el) : m ? comboKey(s.el, m.el) : s.el, s.was); } if (burn && sh.hp > 0) sh.burn = Math.min(20, sh.burn + dmg * burn); s.pow = 0;
     }
   }
@@ -214,14 +220,17 @@ function think(b, g, i, rnd = Math.random) {
   if (far && !here && rnd() < 0.2 + skill * 0.6) return go(far.s.lane);
   const value = (l, e) => throwPow(p.clan, e) * versus(e, g.s[1 - i][l].el), best = l => ELEMENTS.slice().sort((x, y) => value(l, y) - value(l, x))[0];
   if (p.energy < 1) return {};
+  if (boosted(q) && b.saw > delay && q.charge > 0 && rnd() < skill * 0.5) { // their shrine helps them charge: get into that lane, or have the answer on its way
+    if (q.lane !== p.lane) return go(q.lane); return start(answerTo(q.wind)); }
   const caught = q.stun > 20 || (q.wind && b.saw > delay && q.charge > 0);
   if (caught && rnd() < skill) return start(q.stun ? best(p.lane) : 'air');
   if (q.wind && b.saw > delay && q.lane === p.lane && rnd() < skill) return {}; // wait and see what it is
   if (rnd() > [0.3, 0.32, 0.3, 0.3][L] * (p.energy / RULES.energy) ** 1.5) { // stay patient, look for a better lane
-    const score = l => value(l, best(l)) * 0.06 + (l === q.lane ? -0.5 : 0.3) + (1 - g.s[1 - i][l].hp / g.s[1 - i][l].max) * 1.2 + rnd() * 1.6;
+    const score = l => value(l, best(l)) * 0.06 + (g.s[i][l].el === best(l) ? skill * 0.4 : 0) + (l === q.lane ? -0.5 : 0.3) + (1 - g.s[1 - i][l].hp / g.s[1 - i][l].max) * 1.2 + rnd() * 1.6;
     const l = liveLanes(g).sort((x, y) => score(y) - score(x))[0]; return l !== undefined && l !== p.lane && rnd() < 0.12 ? go(l) : {}; }
   if (rnd() < skill * 0.18) return start(pick(ELEMENTS), 0, 1);
-  const el = rnd() < (L ? 0.2 + skill * 0.4 : 0.05) ? best(p.lane) : pick(ELEMENTS), charge = q.lane === p.lane && !q.wind ? 0.12 + skill * 0.25 : 0.06;
-  return start(el, rnd() < charge ? RULES.chargeTime + 2 : 0);
+  const el = rnd() < (L ? 0.2 + skill * 0.4 : 0.05) ? best(p.lane) : pick(ELEMENTS), need = chargeNeed(g, i, el), charge = (q.lane === p.lane && !q.wind ? 0.12 + skill * 0.25 : 0.06) + (need < RULES.chargeTime ? skill * 0.2 : 0);
+  const late = rnd() < 0.2 + skill * 0.7 ? rnd() * 5 : rnd() * 45; // good ones let go in the perfect moment, others hold too long
+  return start(el, rnd() < charge ? need + 2 + Math.floor(late) : 0);
 }
-if (typeof module !== 'undefined') module.exports = { clanSuper, mateOf, layout, newRound, step, newBrain, think, lost, hpSum, liveLanes, sudden };
+if (typeof module !== 'undefined') module.exports = { chargeNeed, boosted, primed, chargePower, clanSuper, mateOf, layout, newRound, step, newBrain, think, lost, hpSum, liveLanes, sudden };
