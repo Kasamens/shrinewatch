@@ -21,7 +21,7 @@ function shot(c, s, x, y, ground, tick) {
   const flip = s.v < 0;
   if (s.kind === 'combo') return combo(c, s, x, ground, tick);
   const z = s.kind === 'charged' ? 3.4 : 2.3;
-  frame(c, 'magic', BOLT[s.el], (tick / 4 | 0) % 5, x, y, z * (s.perfect ? 1.25 : 1), flip); }
+  frame(c, 'magic', BOLT[s.el], (tick / 4 | 0) % 5, x, y, z * (s.perfect && !s.sw ? 1.25 : 1), flip); }
 
 function crystal(c, el, x, y, t, size) { const row = ELEMENTS.indexOf(el); c.save(); c.imageSmoothingEnabled = false; c.drawImage(IMG.crystals, (Math.floor(t) % 24) * 64, row * 64, 64, 64, Math.round(x - size / 2), Math.round(y - size / 2), size, size); c.restore(); }
 const plinth = (c, x, y, flip) => { c.save(); c.translate(x, y); if (flip) c.scale(-1, 1); c.imageSmoothingEnabled = false; c.drawImage(IMG.stone, 310, 0, 110, 64, -42, -46, 84, 49); c.restore(); };

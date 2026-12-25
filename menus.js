@@ -2,12 +2,13 @@
    Every choice is a labelled row of buttons, made by rows() and carried out by choose(). */
 const CONTROLS = ['Joystick + swipe', 'Joystick + tap', 'One-handed'], MODES = {
   arcade: ['Arcade', 'Beat all four fighters in a row. Each fight is harder than the last.', 'Fight'], cpu: ['Duel', 'One match against the computer.', 'Fight'],
-  two: ['Two players', 'Pick a fighter each.', 'Fight'], online: ['Play online', 'Pick your fighter, then invite your friend.', 'Next'], train: ['Training', 'Ten short lessons, then free practice.', 'Start'] };
+  two: ['Two players', 'Pick a fighter each.', 'Fight'], online: ['Play online', 'Pick your fighter, then invite your friend.', 'Next'], train: ['Training', 'A short first fight, or ten lessons with free practice after them.', 'Start'] };
 const pics = {}, pic = e => imagesLeft ? '' : pics[e] ||= `<img src="${iconURL(e)}" alt="">`;
 const list = names => names.map((n, i) => [i, n]), heroes = () => ELEMENTS.map(e => [e, pic(e) + CLANS[e].hero]);
 const button = (k, now) => ([v, n]) => `<button data-set="${k}" data-v="${v}" aria-pressed="${String(v) === String(now)}">${n}</button>`;
 const rows = all => all.filter(Boolean).map(([name, k, options, now]) => `<div data-row="${k}"><b>${name}</b><div role="group" aria-label="${name}">${options.map(button(k, now)).join('')}</div></div>`).join('');
 const ROW = { level: () => ['Computer', 'level', list(LEVELS), pick.level], arena: () => ['Arena', 'arena', list(AK.map(k => ARENAS[k][0])), pick.arena], sound: () => ['Sound', 'sound', [[1, 'On'], [0, 'Off']], audio.muted ? 0 : 1],
+  guide: () => ['Start with', 'guide', [[0, 'Ten lessons'], [1, 'First fight']], pick.guide], buzz: () => canBuzz && ['Vibration', 'buzz', [[1, 'On'], [0, 'Off']], pick.buzz],
   pads: () => touch && ['Controls', 'pads', list(CONTROLS), pick.pads], stats: () => statsURL && ['Match stats', 'stats', [[1, 'On'], [0, 'Off']], statsOn() ? 1 : 0] };
 
 /* choosing fighters: you on the left, your rival on the right, each with their own four buttons */
@@ -15,23 +16,23 @@ function side(k, name) { const e = pick[k], f = CLANS[e], u = CLAN_SUPERS[e];
   return `<div><div class="who ${k}" style="--c:${EC[e][1]}"><span><canvas data-side="${k}"></canvas></span><div><i>${name}</i><b>${f.hero}</b><u>${f.name}</u><p><em>${f.perk}.</em> ${f.text}</p><p><em>Ultimate, ${u.name}.</em> ${u.text}</p></div></div><div class="chips" role="group" aria-label="${name}">${heroes().map(button(k, e)).join('')}</div></div>`; }
 function menuSelect() { const m = pick.mode, two = m === 'two'; [$('selTitle').textContent, $('selNote').textContent, $('go').textContent] = MODES[m];
   $('sides').innerHTML = side('a', two ? 'Player 1' : 'You') + (m === 'arcade' ? `<div class="info"><b>You will face</b><ol>${newLadder().list.map(e => `<li>${pic(e)}${CLANS[e].hero}</li>`).join('')}</ol></div>` : m === 'online' ? '<div class="info"><b>Your friend</b><p>They pick their own fighter on their own screen.</p></div>' : side('b', two ? 'Player 2' : 'Rival'));
-  $('opts').innerHTML = rows([m === 'cpu' && ROW.level(), m !== 'arcade' && !(m === 'online' && joinCode) && ROW.arena()]); drawCards(); }
+  $('opts').innerHTML = rows([m === 'cpu' && ROW.level(), m === 'train' && ROW.guide(), m !== 'arcade' && !(m === 'online' && joinCode) && ROW.arena()]); drawCards(); }
 function drawCards() { if (imagesLeft) return; document.querySelectorAll('#sides canvas').forEach(q => { const w = q.clientWidth, h = q.clientHeight; if (!w || !h) return; if (q.width !== w || q.height !== h) { q.width = w; q.height = h; }
   const x = q.getContext('2d'), b = q.dataset.side === 'b', e = pick[q.dataset.side], A = SPR[e].throw, n = tick / 6 % (A.length + 22), still = n >= A.length; x.imageSmoothingEnabled = false; x.clearRect(0, 0, w, h); frame(x, e, still ? 'idle' : 'throw', still ? tick / 8 % SPR[e].idle.length : n, w * (b ? .54 : .46), h - 10, Math.max(2, Math.round(Math.min(h / 62, w / 46))), b); }); }
 
 /* the rows of the page that is open now */
 function menuRows() {
   if (state === 'select') menuSelect();
-  if (state === 'settings') $('setRows').innerHTML = rows([ROW.sound(), ROW.pads(), ROW.stats()]) + (statsURL ? '<div><b></b><div><button id="statsMore">What is sent</button></div></div>' : '');
+  if (state === 'settings') $('setRows').innerHTML = rows([ROW.sound(), ROW.buzz(), ROW.pads(), ROW.stats()]) + (statsURL ? '<div><b></b><div><button id="statsMore">What is sent</button></div></div>' : '');
   if (state === 'privacy') $('statRows').innerHTML = rows([ROW.stats()]);
-  if (state === 'pause') $('msgRows').innerHTML = rows([...T ? trainRows() : [], pick.mode !== 'two' && ROW.pads(), ROW.sound()]); if (state === 'pause' && T) arrows();
+  if (state === 'pause') $('msgRows').innerHTML = rows([...T && !T.first ? trainRows() : [], pick.mode !== 'two' && ROW.pads(), ROW.sound()]); if (state === 'pause' && T && !T.first) arrows();
   if (state === 'over') $('msgRows').innerHTML = net?.link.conn ? rows([['You', 'a', heroes(), pick.a]]) : '';
   $('change').hidden = !!(net || T || state === 'over' && ladder?.won);
 }
 function choose(k, v) { play('ui');
   if (k === 'sound') { setMute(v === '0'); muteText(); } else if (k === 'stats') setStats(v === '1');
   else if (k in ROW) pick[k] = +v; else if (k === 'a' || k === 'b') pick[k] = v; else trainSet(k, v);
-  save(); if (k === 'arena') { arena = AK[pick.arena]; paintArena(); }
+  save(); if (k === 'buzz') buzz(40); if (k === 'arena') { arena = AK[pick.arena]; paintArena(); }
   if (k === 'pads') { clearInput(); size(); }
   if (T && state === 'pause') { if (k === 'a' || k === 'b') { statsEnd('quit'); startRound(); statsStart(); } said = ''; coach(); render(); }
   if (k === 'a' && state === 'over' && net?.meReady) netHello(true);
@@ -44,7 +45,8 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { pick.m
 if (touch) $('twoHint').textContent = 'One screen';
 link('howBtn', 'how'); link('setBtn', 'settings'); link('privacyBtn', 'privacy'); link('howBack', 'title'); link('back', 'title'); link('setBack', 'title'); $('privacyBack').onclick = () => show(from === 'title' ? 'title' : 'settings');
 $('privacyLine').hidden = !statsURL;
-$('go').onclick = () => { if (pick.mode === 'online') return netLobby(); T = pick.mode === 'train' ? newTraining() : null; ladder = pick.mode === 'arcade' ? newLadder() : null; inRow = 0; startMatch(); };
+$('firstBtn').onclick = startFirst;
+$('go').onclick = () => { met(); if (pick.mode === 'online') return netLobby(); if (pick.mode === 'train' && pick.guide) return startFirst(); T = pick.mode === 'train' ? newTraining() : null; ladder = pick.mode === 'arcade' ? newLadder() : null; inRow = 0; startMatch(); };
 const leave = to => { statsEnd('quit'); netLeave(); joinCode = ''; ladder = T = null; wins = [0, 0]; round = 1; show(to); startRound(); };
 $('again').onclick = again; $('pause').onclick = togglePause; $('quit').onclick = () => leave('title'); $('change').onclick = () => leave('select');
 const muteText = () => $('mute').textContent = audio.muted ? 'Unmute' : 'Mute'; $('mute').onclick = () => { setMute(!audio.muted); muteText(); $('mute').blur(); }; muteText();
@@ -58,10 +60,31 @@ addEventListener('keydown', e => { const d = { ArrowUp: [0, -1], ArrowDown: [0, 
 const tab = n => { document.querySelectorAll('#tabs button').forEach((b, i) => b.setAttribute('aria-pressed', i === n)); document.querySelectorAll('.tab').forEach((t, i) => t.hidden = i !== n); document.querySelector('#how .body').scrollTop = 0; };
 $('tabs').onclick = e => { const n = e.target.dataset.tab; if (n) { play('ui'); tab(+n); } }; tab(0);
 const row = (r, h) => `<tr>${r.map(x => `<${h || 'td'}>${x}</${h || 'td'}>`).join('')}</tr>`;
+/* the perks tab: what the rules do without saying so. Every number comes from data.js */
+function fillPerks() { const R = RULES, F = CLANS, pct = n => Math.round(Math.abs(n) * 100) + '%', secs = n => (n / 60).toFixed(1).replace('.0', '') + '&nbsp;seconds', li = all => all.map(([b, t]) => `<li><b>${b}.</b> ${t}</li>`).join(''), who = e => `${pic(e)}${F[e].hero}, ${F[e].perk}`;
+  const pips = n => n === .25 ? 'a quarter pip' : n === .5 ? 'half a pip' : n + ' pips';
+  $('clanPerks').innerHTML = li([
+    [who('fire'), `Shrines you hit burn for another ${pct(F.fire.burn)} of the damage.`],
+    [who('water'), `Every counter repairs your weakest shrine by ${pct(F.water.mend / R.shrineHp)}.`],
+    [who('air'), `Hops take half the time, you can turn around in mid-air, and you recover ${pct(1 - F.air.rec)} sooner after a throw.`],
+    [who('earth'), `Shrines have ${pct(F.earth.hp - 1)} more health, and a block costs ${pips(R.blockCost * F.earth.block)} instead of ${pips(R.blockCost)}.`]]);
+  const perfect = R.counterKeep * R.perfectPow - 1;
+  $('finer').innerHTML = li([
+    ['Perfect counter', `Counter a throw right in front of you and your shot gets ${pct(R.perfectSpeed - 1)} faster and ${pct(perfect)} stronger. Any other counter leaves it ${pct(1 - R.counterKeep)} weaker.`],
+    ['Switch', `After a perfect counter, press your own element within ${secs(R.switchTime)} to turn your shot into a charged one. A rival's shot with blinking corners may do the same.`],
+    ['Energy', `A pip takes ${secs(R.energyTime)} to come back, but only while you are not throwing or stunned. A feint gives back ${pips(R.feintBack)}.`],
+    ['Charge', `It hits ${pct(R.chargePow - 1)} harder. Blocking stops neither a charge nor an ultimate.`],
+    ['Empty guard', `Without ${pips(R.blockCost)} you cannot block, and even a normal throw breaks through.`],
+    ['Hopping', 'Nothing hits you in mid-hop, but the shot flies on to your shrine.'],
+    ['After a stun', `You block everything for free for ${secs(R.safe)}. Each further hit during a stun does ${pct(1 - R.comboScale)} less.`],
+    ['Ultimate bar', 'It fills when you deal or take shrine damage, counter or punish. A perfect counter gives double. Get hit after calling both elements and you lose half of it.'],
+    ['Broken shrine', 'Its lane is gone for both fighters.'],
+    ['Last ' + R.suddenDeath / 60 + ' seconds', `Damage climbs, up to ${1 + R.suddenMax} times. At zero, the most shrine health wins.`]]); }
 function fillHow() { const pic = Object.fromEntries(ELEMENTS.map(e => [e, `<img src="${iconURL(e)}" alt="">${NAME(e)}`]));
   $('beats').innerHTML = ELEMENTS.map(e => row([pic[e], 'counters', pic[COUNTERS[e]]])).join('');
   $('combos').innerHTML = row(['Attack', 'Made of', 'Stopped by'], 'th') + Object.keys(COMBOS).map(k => { const E = k.split('+'); return row([COMBOS[k], E.map(e => pic[e]).join(' '), E.map(e => pic[answerTo(e)]).join(' ')]); }).join('');
   $('clanSupers').innerHTML = row(['Clan ultimate', 'Made of', 'Stopped by'], 'th') + ELEMENTS.map(e => row([`${CLANS[e].hero}: ${CLAN_SUPERS[e].name}`, `${pic[e]} twice`, CLAN_SUPERS[e].quake ? 'Nothing' : pic[answerTo(e)]])).join('');
+  fillPerks();
   $('keys').innerHTML = touch ? row(['', 'Joystick', 'One-handed'], 'th') + [['Move', 'Left thumb up or down', 'Swipe up or down'], [pic.air, 'Swipe or tap up', 'Swipe up and left'], [pic.fire, 'Swipe or tap right', 'Swipe up and right'], [pic.earth, 'Swipe or tap down', 'Swipe down and right'], [pic.water, 'Swipe or tap left', 'Swipe down and left']].map(r => row(r)).join('')
       + '<tr><td colspan="3"><b>Charge:</b> keep your finger down, then let go. <b>Feint:</b> move during your wind-up. <b>Ultimate:</b> when the bar is full, draw a full circle or double tap, then two elements. Two players on one phone use one-handed swipes, each on one half. Change your controls in the settings or on the pause screen.</td></tr>'
     : row(['Action', 'One player', 'Two: player 1', 'Two: player 2'], 'th') + [['Move', 'W, S', 'W, S', 'I, K'], [pic.air, 'Up arrow', 'T', 'Up arrow'], [pic.fire, 'Right arrow', 'H', 'Right arrow'], [pic.earth, 'Down arrow', 'G', 'Down arrow'], [pic.water, 'Left arrow', 'F', 'Left arrow'], ['Ultimate, then two elements', 'Space', 'Q', 'Enter'], ['Pause', 'P', 'P', 'P']].map(r => row(r)).join('') + '<tr><td colspan="4">Hold a throw key to charge it. Press W or S during your wind-up to feint.</td></tr>';
@@ -69,8 +92,8 @@ function fillHow() { const pic = Object.fromEntries(ELEMENTS.map(e => [e, `<img 
 
 /* training: the lesson card, and the settings on the pause screen */
 let said = '';
-function coach() { const L = lesson(T), text = L ? (touch && (padsOn() && (pick.pads ? L.tap : L.slide) || L.swipe) || L.key) : T.rival === 'fights' ? 'Your rival fights back. Shrines repair themselves.' : 'Try anything. Shrines repair themselves.', head = L ? `${T.step + 1} of ${LESSONS.length}: ${L.name}` : 'Free practice', note = L ? (T.done ? 'Done!' : `${T.count} of ${L.need}`) : '';
-  const now = head + text + note; if (now === said) return; said = now; $('ch').textContent = head; $('ct').textContent = text; $('cn').textContent = note; $('coach').classList.toggle('done', !!T.done); $('skip').hidden = !L; }
+function coach() { const L = lesson(T), text = T.tip && !T.done ? 'Out of energy. Wait a moment: the bars over your head refill.' : L ? (touch && (padsOn() && (pick.pads ? L.tap : L.slide) || L.swipe) || L.key) : T.rival === 'fights' ? 'Your rival fights back. Shrines repair themselves.' : 'Try anything. Shrines repair themselves.', head = L ? `${T.step + 1} of ${lessons(T).length}: ${L.name}` : 'Free practice', note = L ? (T.done ? 'Done!' : `${T.count} of ${L.need}`) : '';
+  const now = head + text + note; if (now === said) return; said = now; $('ch').textContent = head; $('ct').textContent = text; $('cn').textContent = note; $('coach').classList.toggle('done', !!T.done); $('skip').hidden = !L || !!L.real; $('swap').hidden = T.first; }
 $('skip').onclick = () => { $('skip').blur(); if (tally) tally.skipped++; T.step++; T.count = T.done = T.t = 0; T.seen.clear(); coach(); };
 $('swap').onclick = () => { $('swap').blur(); togglePause(); };
 /* what the pause page adds in training: both fighters, the lesson, and for free practice how the rival behaves */

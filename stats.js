@@ -10,16 +10,18 @@ const setStats = on => { try { localStorage.shrineStats = on ? 'on' : 'off'; } c
 const statsId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => (b % 36).toString(36)).join(''); // one per match, never used again
 let tally = null, inRow = 0; // the running match (online: with the host first, as in rollback.js), and how many were played before it without going back to the menu
 const newTallyRound = () => ({ frames: 0, first: null, lost: [0, 0], ults: [] });
-function statsStart() { const on = net?.on, zero = keys => Object.fromEntries(keys.map(k => [k, 0])); tally = null; if (!statsOn() || on && !net.statsId) return;
+function statsStart() { const on = net?.on, zero = keys => Object.fromEntries(keys.map(k => [k, 0])); tally = null; if (!statsOn() || on && !net.statsId || T?.first) return; // the first fight is not counted: it would read as the ten lessons
   tally = { id: on ? net.statsId : statsId(), mode: on ? 'online' : pick.mode, run: on ? net.match - 1 : inRow, clans: on ? [...net.els] : g.p.map(p => p.clan), me: on ? net.side : 0, frames: 0, waits: 0, skipped: 0, n: [0, 1].map(() => zero(COUNTED)), x: [0, 1].map(() => zero(MORE)), rounds: [], now: newTallyRound(), draw: { last: 0, time: 0, n: 0, secTime: 0, secN: 0, secs: 0, slow: 0 } }; }
+/* a shot that switched its element after a perfect counter still counts as the throw it began as (was), so hits never outnumber throws */
+const thrownAs = (e, now = e.el) => e.was || now;
 /* one step of the fight that is certain, so online never one that rollback may still correct */
 function statsStep(G) { if (!tally) return; const t = tally, r = t.now, ev = G.ev, x = t.x; t.frames++; r.frames++;
   const byUlt = statsUlts(G, r);
   for (const e of ev) { if (e.i === undefined) continue; const me = t.n[e.i], other = t.n[1 - e.i];
-    if (e.k === 'throw') { me[e.el]++; if (e.big) me.charged++; } else if (e.k === 'hit') other[e.why === 'crush' ? 'crush' : 'hit']++; else if (e.k === 'counter') { me.counter++; if (e.perfect) me.perfect++; x[e.i]['ans_' + e.lost]++; } else if (e.k === 'half') me.counter++; else if (e.k in me && e.k !== 'ult') me[e.k]++; // an ultimate counts when it is launched, in statsUlts
-    if (e.k === 'block') x[e.i]['blk_' + e.el]++;
-    if (e.k === 'shrine' && !byUlt.has(e)) { const a = x[1 - e.i]; a['hit_' + e.el]++; a['dmg_' + e.el] += e.dmg; }
-    if (e.k === 'fall') { const last = ev.find(q => q.k === 'shrine' && q.i === e.i && q.lane === e.lane); x[1 - e.i]['brk_' + (!last ? 'burn' : byUlt.has(last) ? 'ult' : last.el)]++; } }
+    if (e.k === 'throw') { me[e.el]++; if (e.big) me.charged++; } else if (e.k === 'hit') other[e.why === 'crush' ? 'crush' : 'hit']++; else if (e.k === 'counter') { me.counter++; if (e.perfect) me.perfect++; x[e.i]['ans_' + thrownAs(e, e.lost)]++; } else if (e.k === 'half') me.counter++; else if (e.k in me && e.k !== 'ult') me[e.k]++; // an ultimate counts when it is launched, in statsUlts
+    if (e.k === 'block') x[e.i]['blk_' + thrownAs(e)]++;
+    if (e.k === 'shrine' && !byUlt.has(e)) { const a = x[1 - e.i]; a['hit_' + thrownAs(e)]++; a['dmg_' + thrownAs(e)] += e.dmg; }
+    if (e.k === 'fall') { const last = ev.find(q => q.k === 'shrine' && q.i === e.i && q.lane === e.lane); x[1 - e.i]['brk_' + (!last ? 'burn' : byUlt.has(last) ? 'ult' : thrownAs(last))]++; } }
   G.s.forEach((row, i) => row.forEach(s => { if (s.burn > 0 && s.hp > 0) x[1 - i].dmg_burn += .04; })); // as in step()
   r.lost = [lost(G, 0), lost(G, 1)]; if (r.first === null && r.lost[0] + r.lost[1]) r.first = r.lost[0] && r.lost[1] ? 2 : r.lost[0] ? 0 : 1;
   if (G.over !== null) { t.rounds.push([G.over, Math.round(r.frames / 60), G.t < RULES.suddenDeath ? 1 : 0, r.first]); t.now = newTallyRound(); } }

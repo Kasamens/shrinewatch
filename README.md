@@ -26,6 +26,11 @@ A browser game: open `index.html` through any web server. Plain JavaScript on a 
 A throw costs one of three energy pips, winds up in view, then leaves the thrower open while recovering. Standing still blocks.
 Normal throw < block < charged throw < quick throw into the charge. Moving during a wind-up is a feint. Countering or punishing pays energy back.
 
+## The perfect counter switch
+
+After a perfect counter (`counterWon` in sim.js) the fighter has `switchTime` frames (`swT`, for shot `swId`) to press their clan's element. `step` then turns that shot into a free charged one of that element with `switchPow` and `switchSpeed`, instead of the perfect bonus, and the press starts no throw. If it was the clan's element already it only gets charged and never loses power. It closes on a stun, on calling an ultimate, or when the shot is gone. Volta's `mend` went from 2.2 to 4 with it, because rounds have fewer counters now.
+The computer decides in `think` (`b.sw`, `b.swAt`) and sometimes answers the element a shot may turn into. `canSwitch` in draw.js shows the prompt. In the match stats a switched shot counts as the throw it began as (`was`).
+
 ## Who made the art and sound
 - Fighters: "Elementals" (Fire Knight, Water Priestess, Wind Hashashin, Ground Monk), free versions, by chierit, https://chierit.itch.io/ , CC BY 4.0. Frames cut and repacked.
 - Shrines: "Free Dark Crystal Shrine" by Frakassets, CC BY 4.0. Recoloured into four elements.
@@ -51,3 +56,13 @@ A fighter's own element twice makes an attack no other clan has: Lightning (Kaji
 ## Combination ultimates
 
 With a full bar, the ultimate button opens a call (`mix` in sim.js) and two different elements make one attack (`COMBOS`, `combo*` in data.js). It is two 'combo' shots with the same `pair`, so each half needs its own counter (`comboClash` when two meet). `ultCarry` in data.js says how much of the bar goes on to the next round: 1 all, .5 half, 0 none.
+
+## New players, slow motion, vibration, invitations
+
+- First fight: `FIRST` in `training.js`, started by `startFirst` and ended by `firstOver` in `match.js`. The title screen leads with it until it is won or another mode is started (`newcomer` in `state.js`, `localStorage.esMet`). Also under Training, "Start with". It is not in the match stats.
+- Slow motion: `slow` and `late` in `state.js`. `update()` runs one step of the rules in three screen frames and drawing fills the gaps. Online only after the round is decided.
+- Ultimate sounds: `LAUNCH`, `LAND` and `layer()` in `fx.js` stack the same free recordings through a compressor and duck the music.
+- Vibration: `buzz()` in `fx.js`, only where the browser has it. No iPhone browser does, and Apple closed the known workaround in iOS 26.5.
+- Joystick: `stick()` in `hud.js` draws it (a knob on an up and down rail), `STICK` in `touch.js` has the distances.
+- Perks tab: `fillPerks` in `menus.js` writes How to play, Perks, with every number read from `data.js`.
+- Invitations: `SEND` and `sendLink` in `online-match.js`. `preview.jpg` is a picture of the game that chat apps show under the link.

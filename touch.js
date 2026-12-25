@@ -22,9 +22,9 @@ function strokeRead(s, t, ready) { if (s.k) return null; const k = strokeDir(s.c
 /* finger lifted: a curved stroke that never became a circle still counts as a swipe */
 const strokeEnd = s => s.k ? null : Math.abs(s.turn) > 200 ? null : strokeDir(s.cx - s.x, s.cy - s.y, true, s.four);
 
-/* Joystick: it always stays in the same place (stickSpot in hud.js); above its middle is up, below is down, wherever the left thumb lands. On the right the elements lie like the arrow keys, to swipe or to tap.
+/* Joystick: it always stays in the same place (stickSpot in hud.js); the knob follows the thumb up and down only. Above its middle is up, below is down, wherever the left thumb lands. On the right the elements lie like the arrow keys, to swipe or to tap.
    Distances for the stick are in screen pixels. */
-const STICK = { push: 20, back: 10, reach: 42, again: 420 };
+const STICK = { push: 20, back: 10, reach: 44, again: 420 };
 const newStick = (home, x, y) => ({ y: home, cx: x, cy: y, dir: null, at: 0 }); // home: the height of its middle. Set at = Infinity to stop the repeat, so that a throw is not cut short by a second hop
 /* returns 'up' or 'down' when the thumb pushes that way, and again while it stays pushed */
 function stickMove(s, x, y, t) { s.cx = x; s.cy = y; const d = y - s.y;

@@ -4,16 +4,23 @@ const ARROW = { fire: 0, earth: 1, water: 2, air: 3 }; // quarter turns, 0 = rig
 function arrow(x, y, turn, col, big = 0) { c.save(); c.translate(x, y); c.rotate(turn * Math.PI / 2 - (touch && !big ? Math.PI / 4 : 0)); if (big) c.scale(big, big); c.fillStyle = col; for (const [a, b, w, h] of [[-9, -2, 12, 4], [3, -8, 3, 16], [6, -5, 3, 10], [9, -2, 3, 4]]) c.fillRect(a, b, w, h); c.restore(); }
 /* the joystick on the left and the four buttons on the right, laid out like the arrow keys */
 const padSpot = () => ({ x: W - edge / 2 - 4, y: H - 190, r: 82 }), stickSpot = () => ({ x: edge / 2 + 4, y: H - 190 });
-function pads(inc) { const P = padSpot(), { x: sx, y: sy } = stickSpot(), f = Object.values(fingers).find(f => f.stick), z = W / $('stage').clientWidth, dy = f ? Math.max(-STICK.reach, Math.min(STICK.reach, f.stick.cy - f.stick.y)) * z : 0;
-  c.save(); c.fillStyle = '#17141f99'; c.fillRect(sx - 44, sy - 118, 88, 236); c.fillStyle = '#4b4459'; c.fillRect(sx - 4, sy - 70, 8, 140);
-  arrow(sx, sy - 94, 3, '#fff3d0', 1.4); arrow(sx, sy + 94, 1, '#fff3d0', 1.4);
-  c.fillStyle = INK; c.fillRect(sx - 40, sy + dy - 40, 80, 80); c.fillStyle = f ? '#ffd25a' : '#d8d2e2'; c.fillRect(sx - 34, sy + dy - 34, 68, 68); c.fillStyle = f ? '#c98a2a' : '#8d869c'; c.fillRect(sx - 34, sy + dy + 22, 68, 12);
+/* a pixel circle, or a pill when it is taller than wide */
+function pill(x, y, r, tall, col) { c.fillStyle = col; for (let i = 0; i < 5; i++) { const q = Math.round(r * [1, .92, .8, .62, .38][i]), h = Math.round(r * [.38, .62, .8, .92, 1][i]) + tall; c.fillRect(x - q, y - h, 2 * q, 2 * h); } }
+/* the joystick: a knob on a rail that follows the thumb up and down and slides back to the middle when let go */
+let knob = 0;
+function stick(z) { const { x, y } = stickSpot(), s = Object.values(fingers).find(f => f.stick)?.stick, far = STICK.reach * z, to = s ? Math.max(-far, Math.min(far, s.cy * z - y)) : 0; knob = Math.abs(to - knob) < 1 ? to : lerp(knob, to, s ? .7 : .3);
+  const k = Math.round(knob), on = s ? to < -STICK.push * z ? -1 : to > STICK.push * z ? 1 : 0 : 0;
+  pill(x, y, 54, far, INK); pill(x, y, 48, far, '#2b2636'); c.fillStyle = INK; c.fillRect(x - 8, y - far - 14, 16, 2 * far + 28); // the rail
+  for (const d of [-1, 1]) arrow(x, y + d * (far + 26), d < 0 ? 3 : 1, on === d ? '#ffd25a' : '#8d869c', 1.2);
+  c.fillStyle = '#6b6478'; c.fillRect(x - 7, Math.min(y, y + k), 14, Math.abs(k)); // the stick, from the middle to the knob
+  pill(x, y + k + 5, 44, 0, INK); pill(x, y + k + 4, 39, 0, s ? '#c98a2a' : '#8d869c'); pill(x, y + k - 3, 37, 0, s ? '#ffd25a' : '#d8d2e2'); pill(x - 11, y + k - 15, 11, 0, s ? '#ffe9ad' : '#f4f1f8'); }
+function pads(inc) { const P = padSpot(); c.save(); stick(W / $('stage').clientWidth);
   if (pick.pads === 0) { c.fillStyle = '#17141f99'; c.fillRect(P.x - 36, P.y - 112, 72, 224); c.fillRect(P.x - 112, P.y - 36, 224, 72); }
   for (const [e, a, b] of [['air', 0, -1], ['fire', 1, 0], ['earth', 0, 1], ['water', -1, 0]]) { const x = P.x + a * P.r, y = P.y + b * P.r, on = held[0] === e, low = g.p[0].energy < 1;
     if (pick.pads === 0) { if (on || inc && inc.includes(e)) { c.fillStyle = on ? '#fff' : '#ffd25a'; c.fillRect(x - 30, y - 30, 60, 60); c.fillStyle = '#2b2636'; c.fillRect(x - 26, y - 26, 52, 52); } if (low) c.globalAlpha = .45; icon(c, e, x, y, 44); arrow(P.x + a * 36, P.y + b * 36, ARROW[e], EC[e][2], 1.2); c.globalAlpha = 1; continue; } // swiping: a guide, not buttons
     c.fillStyle = inc && inc.includes(e) ? '#ffd25a' : on ? '#fff' : INK; c.fillRect(x - 42, y - 42, 84, 84); c.fillStyle = on ? EC[e][1] : '#2b2636'; c.fillRect(x - 37, y - 37, 74, 74); icon(c, e, x, y, 56); if (low) { c.fillStyle = '#17141f99'; c.fillRect(x - 37, y - 37, 74, 74); } }
   c.restore(); }
-function compass() { const near = helped() && g.shots.filter(s => s.o === 1 && !s.hit && s.lane === g.p[0].lane).sort((a, b) => a.x - b.x)[0], inc = near && [near, ...(near.pair ? [mateOf(g, near)] : [])].filter(Boolean).map(s => answerTo(s.el)); // both answers light up against a combination
+function compass() { const near = helped() && g.shots.filter(s => s.o === 1 && !s.hit && s.lane === g.p[0].lane).sort((a, b) => a.x - b.x)[0], inc = near && [near, ...(near.pair ? [mateOf(g, near)] : [])].filter(Boolean).map(s => answerTo(s.el)) || T?.first && !lesson(T)?.real && g.p[1].wind && g.p[1].lane === g.p[0].lane && [answerTo(g.p[1].wind)]; // both answers light up against a combination
  
   if (padsOn()) return pads(inc); c.save(); c.translate(W / 2, H - 40);
   ['water', 'air', 'earth', 'fire'].forEach((e, n) => { const x = (n - 1.5) * 72, y = 0, on = held[0] === e, low = g.p[0].energy < 1, tip = inc && inc.includes(e); c.fillStyle = tip ? '#ffd25a' : on ? '#fff' : INK; c.fillRect(x - 33, y - 24, 66, 48); c.fillStyle = '#2b2636'; c.fillRect(x - 29, y - 20, 58, 40); icon(c, e, x + 11, y, 36); arrow(x - 17, y, ARROW[e], EC[e][2]); if (low) { c.fillStyle = '#17141f99'; c.fillRect(x - 29, y - 20, 58, 40); } }); c.restore(); }
@@ -32,7 +39,7 @@ function hud() {
 }
 const TIPS = ['Your own element twice makes your clan ultimate. It is faster than a combination.', 'Counter both halves of an ultimate, or the other half still hits.', 'Standing still guards your lane. It costs half a pip.', 'Watch the wind-up: it shows which element is coming.', 'Hit a rival who is winding up and the shot reaches the shrine too.', 'Hold a throw to break a guard.', 'Start a throw, then move, to fake them out.', 'Keep one pip back for a counter.'];
 const fit = (s, size) => { c.font = `600 ${size}px "Pixelify Sans",monospace`; return Math.min(size, size * (W - 50) / c.measureText(s).width); };
-function banner() { if (T) return; let s = '', sub = ''; c.save(); c.translate(0, (H - 720) / 2);
+function banner() { if (T && !(T.first && phase === 'done')) return; let s = '', sub = ''; c.save(); c.translate(0, (H - 720) / 2);
   if (phase === 'intro') { if (phaseT < 70) { s = ladder ? `Fight ${ladder.at + 1}, round ${round}` : `Round ${round}`; sub = `${CLANS[g.p[0].clan].hero} v ${CLANS[g.p[1].clan].hero}`; } else s = 'Fight!'; label(c, TIPS[(round - 1 + (ladder ? ladder.at * 2 : 0)) % TIPS.length], W / 2, 480, fit(TIPS[(round - 1 + (ladder ? ladder.at * 2 : 0)) % TIPS.length], 28), '#fff3d0', 'center'); }
   if (phase === 'done') { s = g.over === 2 ? 'Double break' : pick.mode === 'two' ? `Player ${g.over + 1} takes it` : g.over ? 'Round lost' : 'Round won'; sub = g.t <= 0 ? 'Time up: most shrine health wins' : 'Two shrines broken'; }
   if (!s) { c.restore(); return; } c.fillStyle = INK; c.fillRect(0, 296, W, 136); c.fillStyle = '#ffb84a'; c.fillRect(0, 302, W, 4); c.fillRect(0, 422, W, 4);

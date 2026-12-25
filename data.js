@@ -16,7 +16,7 @@ const CLANS = {
   fire: { hero: 'Kajin', name: 'Fire clan', perk: 'Burn', text: 'Every shrine you hit keeps burning, whatever you threw.',
     hp: 1, move: 18, rec: 1, block: 1, burn: 0.18 },
   water: { hero: 'Volta', name: 'Water clan', perk: 'Mend', text: 'Each counter you win repairs your weakest shrine.',
-    hp: 1, move: 18, rec: 1, block: 1, mend: 2.2 },
+    hp: 1, move: 18, rec: 1, block: 1, mend: 4 },
   air: { hero: 'Wirbel', name: 'Air clan', perk: 'Quick step', text: 'Hop twice as fast, change lanes in mid-air and recover sooner after a throw.',
     hp: 1, move: 9, rec: 0.7, block: 1, airHop: true },
   earth: { hero: 'Asase', name: 'Earth clan', perk: 'Bedrock', text: 'Tougher shrines, and blocking costs you half as much energy.',
@@ -47,6 +47,7 @@ const RULES = {
   priorityKeep: 0.7,                    // power left after beating the same element one step weaker
   counterKeep: 0.85,                    // power left after countering a shot
   perfectRange: 150, perfectPow: 1.35, perfectSpeed: 1.25, maxSpeed: 20, // counter a shot right in front of you
+  switchTime: 24, switchPow: 16, switchSpeed: 8.5, // after a perfect counter: frames in which pressing your clan's element turns the shot into a free charged one, and its power and speed, the same for every clan
   energy: 3, energyTime: 125,           // a throw costs 1; one comes back in this many frames, but not while you are throwing
   blockCost: 0.5, feintBack: 0.5,       // blocking costs energy; a feint gives half the throw's cost back
   counterEnergy: 1, perfectEnergy: 1.5, punishEnergy: 1, // reading the rival pays energy back

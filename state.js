@@ -6,13 +6,17 @@ let edge = 0; // room kept free at both sides for the joystick and the buttons
 const X = x => edge + x * (W - 2 * edge) / 1000;
 const lerp = (a, b, k) => a + (b - a) * k;
 const AK = Object.keys(ARENAS), LEVELS = ['Gentle', 'Steady', 'Sharp', 'Fierce'], NAME = e => THROW[e].name;
-let pick = { mode: 'arcade', a: 'fire', b: 'water', level: 0, arena: 0, pads: 0 };
+let pick = { mode: 'arcade', a: 'fire', b: 'water', level: 0, arena: 0, pads: 0, guide: 0, buzz: 1 };
 try { Object.assign(pick, JSON.parse(localStorage.esPick2 || '{}')); } catch { }
+/* someone who has never played on this device; gets the first fight on the title screen */
+let newcomer = true; try { newcomer = (localStorage.esMet ||= localStorage.esPick2 ? '1' : '0') === '0'; } catch { }
+const met = () => { newcomer = false; try { localStorage.esMet = '1'; } catch { } };
 const save = () => { try { localStorage.esPick2 = JSON.stringify(pick); } catch { } };
 
 let net = null; // the online match, when there is one (see online-match.js)
 let state = 'title', arena = 'dusk', ladder = null, T = null; // T: training, when it is on
 let g, brains, wins = [0, 0], round = 1, phase = 'intro', phaseT = 0, view, tick = 0, freeze = 0, shake = 0, cut = null, drop = [0, 0, 0], shiftFlash = 0;
+let slow = 0, late = 0; // slow motion: screen frames left at a third of the speed, and how far we are between two steps of the rules
 const touch = matchMedia('(pointer:coarse)').matches || /[?&]touch/.test(location.search);
 const padsOn = () => touch && pick.pads !== 2 && pick.mode !== 'two' && !demo(); // on phones, pads: 0 joystick + swipe, 1 joystick + tap, 2 one-handed swipes
 const demo = () => state === 'title' || state === 'select' || state === 'how' || state === 'settings' || state === 'online' || state === 'privacy';
