@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Schreinwacht</title>
+<meta name="description" content="A pixel art elemental duel in your browser. Counter, block and bait, and break two of your rival's three shrines. Keyboard or touch, one or two players.">
+<meta property="og:title" content="Schreinwacht"><meta property="og:description" content="A pixel art elemental duel in your browser. Counter, block and bait, and break two of your rival's three shrines. Keyboard or touch, one or two players."><meta property="og:type" content="website">
+<meta name="theme-color" content="#17141f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Schreinwacht"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<main id="stage">
+  <canvas id="cv" role="img" aria-label="The arena: two fighters on three stone ledges, each guarding three crystal shrines"></canvas>
+  <div id="tools" hidden><button id="pause">Pause</button><button id="mute">Mute</button></div>
+
+  <div id="coach" hidden><h3 id="ch"></h3><p id="ct"></p><div><b id="cn" role="status"></b><button id="skip">Skip</button></div></div>
+
+  <section id="title" class="panel">
+    <h1>Schreinwacht</h1>
+    <p>Read the wind-up. Counter, block or bait. Break two of their three shrines.</p>
+    <nav>
+      <button data-mode="arcade" class="hot">Arcade: beat all four fighters</button>
+      <button data-mode="cpu">Duel the computer</button>
+      <button data-mode="two">Two players, one keyboard</button>
+      <button data-mode="train">Training</button>
+      <button id="howBtn">How to play</button>
+    </nav>
+    <small>Fighters: Elementals by <a href="https://chierit.itch.io/">chierit</a>. Shrines: Dark Crystal Shrine by <a href="https://frakassets.itch.io/free-dark-crystal-shrine">Frakassets</a>, recoloured. Both <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, cut into sheets. Temple by <a href="https://szadiart.itch.io/">Szadi Art</a>. Magic by <a href="https://foozlecc.itch.io/">Foozle</a>. Music by cynicmusic. Sounds by Kenney and OpenGameArt authors.</small>
+  </section>
+
+  <section id="select" class="panel" hidden>
+    <h2 id="selTitle">Choose your fighter</h2>
+    <p class="note">Everyone throws all four elements. Your fighter's own element hits 20% harder, and each clan has a perk.</p>
+    <div id="cards"></div>
+    <div id="opts"></div>
+    <div class="row bar"><button id="back">Back</button><button id="go" class="hot">Fight</button></div>
+  </section>
+
+  <section id="how" class="panel" hidden>
+    <h2>How to play</h2>
+    <div id="howGrid">
+      <div><h3>Which element wins</h3><table id="beats"></table><ul>
+        <li>Each element beats one and loses to one. The winner flies on. The same element cancels out, but a charged throw beats a normal one and an ultimate beats both. Other pairs work the same way.</li>
+        <li>Break two of three shrines to win a round. A shrine's colour and icon show its element. The one it loses to does 50% more damage, its own does half. Shrines change element every 25 seconds.</li></ul></div>
+      <div><h3>Win the mind game</h3><ul>
+        <li><b>Energy.</b> A throw costs one of the three pips over your head. They refill slowly, so an empty fighter is a target.</li>
+        <li><b>Read.</b> Every throw winds up first and shows its element. Air is quick and weak, Earth is slow and heavy.</li>
+        <li><b>Block.</b> Stand still in the lane and you guard it, for half a pip.</li>
+        <li><b>Punish.</b> A fighter hit while winding up or recovering is stunned, and the shot goes on to the shrine.</li>
+        <li><b>Charge.</b> Hold a throw to break a guard. A quick throw stops a charge.</li>
+        <li><b>Feint.</b> Move during your wind-up to cancel it and bait a bad counter.</li>
+        <li><b>Counter.</b> Winning a clash gives your energy back, more if you do it close to you.</li></ul></div>
+      <div><h3>Controls</h3><table id="keys"></table></div>
+    </div>
+    <div class="row"><button id="howBack" class="hot">Got it</button></div>
+  </section>
+
+  <section id="msg" class="panel" hidden><h2 id="mt"></h2><p id="mp"></p><div id="padOpts" hidden></div><div id="trainOpts" hidden></div><div class="row"><button id="again" class="hot"></button><button id="quit">Main menu</button></div></section>
+</main>
+<script src="data.js"></script><script src="sim.js"></script><script src="sprites.js"></script><script src="art.js"></script><script src="fx.js"></script><script src="touch.js"></script><script src="training.js"></script><script src="main.js"></script>
+</body></html>
