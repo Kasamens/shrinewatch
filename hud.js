@@ -3,8 +3,8 @@ const helped = () => isHuman(0) && pick.mode !== 'two' && !net && (!!T || brains
 const ARROW = { fire: 0, earth: 1, water: 2, air: 3 }; // quarter turns, 0 = right
 function arrow(x, y, turn, col, big = 0) { c.save(); c.translate(x, y); c.rotate(turn * Math.PI / 2 - (touch && !big ? Math.PI / 4 : 0)); if (big) c.scale(big, big); c.fillStyle = col; for (const [a, b, w, h] of [[-9, -2, 12, 4], [3, -8, 3, 16], [6, -5, 3, 10], [9, -2, 3, 4]]) c.fillRect(a, b, w, h); c.restore(); }
 /* the joystick on the left and the four buttons on the right, laid out like the arrow keys */
-const padSpot = () => ({ x: W - edge / 2 - 4, y: H - 190, r: 82 });
-function pads(inc) { const P = padSpot(), f = Object.values(fingers).find(f => f.stick), z = W / $('stage').clientWidth, sx = f ? f.stick.x * z : edge / 2 + 4, sy = f ? f.stick.y * z : P.y, dy = f ? Math.max(-STICK.reach, Math.min(STICK.reach, f.stick.cy - f.stick.y)) * z : 0;
+const padSpot = () => ({ x: W - edge / 2 - 4, y: H - 190, r: 82 }), stickSpot = () => ({ x: edge / 2 + 4, y: H - 190 });
+function pads(inc) { const P = padSpot(), { x: sx, y: sy } = stickSpot(), f = Object.values(fingers).find(f => f.stick), z = W / $('stage').clientWidth, dy = f ? Math.max(-STICK.reach, Math.min(STICK.reach, f.stick.cy - f.stick.y)) * z : 0;
   c.save(); c.fillStyle = '#17141f99'; c.fillRect(sx - 44, sy - 118, 88, 236); c.fillStyle = '#4b4459'; c.fillRect(sx - 4, sy - 70, 8, 140);
   arrow(sx, sy - 94, 3, '#fff3d0', 1.4); arrow(sx, sy + 94, 1, '#fff3d0', 1.4);
   c.fillStyle = INK; c.fillRect(sx - 40, sy + dy - 40, 80, 80); c.fillStyle = f ? '#ffd25a' : '#d8d2e2'; c.fillRect(sx - 34, sy + dy - 34, 68, 68); c.fillStyle = f ? '#c98a2a' : '#8d869c'; c.fillRect(sx - 34, sy + dy + 22, 68, 12);

@@ -23,18 +23,19 @@ addEventListener('pointerdown', e => { if (state !== 'fight' || e.target.closest
   const [x, y] = local(e.clientX, e.clientY), now = performance.now();
   if (padsOn()) { const z = W / $('stage').clientWidth, P = padSpot(), k = pick.pads === 1 && padAt(x * z - P.x, y * z - P.y, P.r);
     if (k) { toss(k); fingers[e.pointerId] = { i: 0, pad: k }; return; }
-    if (x * z < W * .4) { fingers[e.pointerId] = { i: 0, stick: newStick(x, y), x, y, t0: now, len: 0 }; return; } }
+    if (x * z < W * .4) { fingers[e.pointerId] = { i: 0, stick: newStick(stickSpot().y / z, x, y), x, y, t0: now, len: 0 }; return; } }
   if (padsOn()) steady();
   fingers[e.pointerId] = Object.assign(newStroke(x, y, now), { four: padsOn(), i: pick.mode === 'two' && x > $('stage').clientWidth / 2 ? 1 : 0 }); });
 addEventListener('pointermove', e => { const f = fingers[e.pointerId]; if (!f || f.pad) return; const many = e.getCoalescedEvents?.() || [], [x, y] = local(e.clientX, e.clientY);
-  if (f.stick) { f.len = Math.max(f.len, Math.hypot(x - f.x, y - f.y)); const k = stickMove(f.stick, x, y, performance.now()); if (k) press(0, k); return; }
+  if (f.stick) { f.len = Math.max(f.len, Math.hypot(x - f.x, y - f.y)); push(f, x, y); return; }
   for (const q of many.length ? many : [e]) { const k = strokeMove(f, ...local(q.clientX, q.clientY), performance.now(), ultReady(f.i)); if (k) swiped(f, k); }
   if (ultReady(f.i) || f.k === 'ult') trail(x, y);
   if ((f.k === 'up' || f.k === 'down') && Math.hypot(f.cx - f.x, f.cy - f.y) > 96) { const i = f.i; Object.assign(f, newStroke(x, y, performance.now()), { i }); } }); // keep sliding to hop again
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { const f = fingers[e.pointerId]; if (!f) return; delete fingers[e.pointerId]; if (f.pad) { release(0, f.pad); return; } const k = n === 'pointerup' && !f.stick && strokeEnd(f), now = performance.now(); if (k) swiped(f, k);
-  if (n === 'pointerup' && !k && !f.k && f.len < 14 && now - f.t0 < 260) { if (now - lastTap[f.i] < 340) { press(f.i, 'ult'); lastTap[f.i] = 0; } else lastTap[f.i] = now; } // double tap also fires the ultimate
+  if (n === 'pointerup' && !k && !f.k && !f.used && f.len < 14 && now - f.t0 < 260) { if (now - lastTap[f.i] < 340) { press(f.i, 'ult'); lastTap[f.i] = 0; } else lastTap[f.i] = now; } // double tap also fires the ultimate
   if (k || f.k) release(f.i, k || f.k); });
-const settle = () => { for (const id in fingers) { const f = fingers[id], t = performance.now(); if (f.pad) continue; if (f.stick) { const k = stickMove(f.stick, f.stick.cx, f.stick.cy, t); if (k) press(0, k); continue; } const k = strokeRead(f, t, ultReady(f.i)); if (k) swiped(f, k); } };
+const push = (f, x, y) => { const k = stickMove(f.stick, x, y, performance.now()); if (k) { f.used = true; press(0, k); } };
+const settle = () => { for (const id in fingers) { const f = fingers[id], t = performance.now(); if (f.pad) continue; if (f.stick) { push(f, f.stick.cx, f.stick.cy); continue; } const k = strokeRead(f, t, ultReady(f.i)); if (k) swiped(f, k); } };
 const steady = () => { for (const id in fingers) if (fingers[id].stick) fingers[id].stick.at = Infinity; }; // the right thumb is busy: no repeat hops, they would cancel the throw
 const toss = k => { steady(); press(0, k); };
 const swiped = (f, k) => { if (!padsOn() || k === 'ult') press(f.i, k); else if (pick.pads === 0) toss(k); }; // with the buttons on, a stroke in the middle can only be the ultimate
