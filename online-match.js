@@ -1,12 +1,14 @@
-/* The online match as the player meets it: codes, waiting, start, rematch, lost friend. The connection and the lockstep are in online.js. */
+/* The online match as the player meets it: codes, waiting, start, rematch, lost friend. The connection is in online.js, keeping both games the same is in rollback.js. */
 let joinCode = (location.search.match(/[?&]play=(\d{6})\b/) || [])[1] || '', typed = '';
 const online = !!document.querySelector('meta[name=online]'), okEl = e => ELEMENTS.includes(e);
-/* net: link, host, side (0 host, 1 guest), on (a match runs), lock, real (the game as the host sees it), els, arena */
-function netRound() { net.real = newRound(net.els[0], net.els[1], (round * 3 + net.match) % 8); net.presses = [newPress(), newPress()]; if (round > 1 || net.lock.f) net.lock.nextPart(); net.sums = {}; net.wait = 0; g = seenFrom(net.real, net.side); }
+/* net: link, host, side (0 host, 1 guest), on (a match runs), lock (the Rollback of rollback.js), els, arena */
+function netRound() { net.lock.begin(newRound(net.els[0], net.els[1], (round * 3 + net.match) % 8)); net.sums = {}; net.wait = 0; netView(); }
+/* the game as I see it. A round is only over when that is certain */
+function netView() { const L = net.lock; g = seenFrom({ ...L.now.g, ev: L.ev, over: L.over ? L.now.g.over : null }, net.side); }
 const netInput = () => { const r = { throw: thrown[0], hold: held[0], up: buf[0].up > 0, down: buf[0].down > 0, ult: buf[0].ult > 0 }; thrown[0] = null; buf[0] = {}; return packInput(r); };
-function netStep() { const r = net.lock.frame(netInput); if (!r) { if (++net.wait % 6 === 0) net.lock.flush(); return false; } net.wait = 0;
-  const both = net.side ? [r[1], r[0]] : r; step(net.real, both.map((n, i) => lastPress(net.presses[i], readInput(n)))); usedPress(net.presses, net.real.ev); g = seenFrom(net.real, net.side);
-  if (net.lock.f % 120 === 0) { const f = net.lock.f, h = fingerprint(net.real), k = net.lock.part + ':' + f; net.link.send({ t: 'sum', n: net.match, k, h }); netSum(k, h); } return true; }
+function netStep() { const L = net.lock, r = L.frame(netInput); for (const [f, h] of L.sums.splice(0)) { const k = L.part + ':' + f; net.link.send({ t: 'sum', n: net.match, k, h }); netSum(k, h); if (!net?.on) return false; }
+  if (r === 'wait') { if (++net.wait % 6 === 0) L.flush(); } else net.wait = 0;
+  netView(); return r === 'run' || r === 'over' || L.ev.length > 0; }
 function netSum(k, h) { if (net.sums[k] === undefined) net.sums[k] = h; else if (net.sums[k] !== h) netEnd('Out of step', 'The two games no longer matched, so the fight was stopped.'); }
 function netLobby() { ladder = T = null; typed = ''; show('online'); if (joinCode) netOpen(joinCode, false); else netShow('choose'); }
 function netShow(k, note) { $('onChoose').hidden = k !== 'choose'; $('onCode').hidden = k !== 'invite'; $('onNote').textContent = note || ''; $('typed').textContent = (typed + '______').slice(0, 6).split('').join(' '); $('join').disabled = typed.length < 6; }
@@ -21,7 +23,7 @@ function netHear(k, d) {
   if (k === 'lost' && (net.on || state === 'over')) netEnd('Connection lost', 'Your friend is no longer connected.'); else if (k === 'lost') { netShow(net.host ? 'invite' : 'join', 'Connection lost. Still trying...'); if (!net.host) net.link.again(); }
   if (k !== 'message') return;
   if (d.t === 'hi' && okEl(d.el)) { if (d.v !== gameVersion()) return netEnd('Different versions', 'One of you has an older version of the game. Both reload the page, then try again.'); net.theirs = { el: d.el, ready: !!d.ready }; if (state === 'over' && net.theirs.ready && !net.meReady) $('mp').textContent = 'Your friend wants a rematch.'; netTry(); }
-  if (d.t === 'start' && !net.host && okEl(d.a) && okEl(d.b) && d.arena >= 0 && d.arena < 3 && d.arena % 1 === 0 && d.delay >= 3 && d.delay <= 20 && d.delay % 1 === 0 && d.match === net.match + 1) netStart(d);
+  if (d.t === 'start' && !net.host && okEl(d.a) && okEl(d.b) && d.arena >= 0 && d.arena < 3 && d.arena % 1 === 0 && d.delay >= 2 && d.delay <= 20 && d.delay % 1 === 0 && d.match === net.match + 1) netStart(d);
   if (d.t === 'in' && net.lock && d.n === net.match) net.lock.get(d); else if (d.t === 'in' && d.n === net.match + 1) net.early.push(d);
   if (d.t === 'sum' && net.on && d.n === net.match) netSum(String(d.k), d.h);
   if (d.t === 'pause' || d.t === 'away') net.friendPaused = !!d.on;
@@ -32,7 +34,7 @@ function netHello(ready) { net.meReady = ready; net.link.send({ t: 'hi', v: game
 function netTry() { if (!net.host || net.on || !net.meReady || !net.theirs?.ready || net.soon) return; const n = net; n.soon = setTimeout(() => { n.soon = 0; if (net !== n || !n.link.conn?.open || !n.meReady || !n.theirs?.ready) return;
   const d = { t: 'start', a: pick.a, b: n.theirs.el, arena: pick.arena, delay: n.link.delay(), match: n.match + 1 }; n.link.send(d); netStart(d); }, 900); }
 function netStart(d) { net.match = d.match; net.els = [d.a, d.b]; net.arena = d.arena; net.on = true; net.meReady = false; net.theirs = null; net.friendPaused = false; const n = net, m = d.match;
-  net.lock = new Lockstep(d.delay, x => n.link.send({ ...x, n: m })); startMatch(); for (const x of net.early || []) if (x.n === m) net.lock.get(x); net.early = []; }
+  net.lock = new Rollback(d.delay, net.side, x => n.link.send({ ...x, n: m })); startMatch(); for (const x of net.early || []) if (x.n === m) net.lock.get(x); net.early = []; }
 function netOver() { net.on = false; $('mp').textContent += net.theirs?.ready ? ' Your friend wants a rematch.' : ''; $('again').textContent = 'Rematch'; netFighters(); }
 function netFighters() { const on = !!net && state === 'over' && !!net.link.conn; $('netOpts').hidden = !on; if (on) $('netOpts').innerHTML = ELEMENTS.map(e => `<button data-hero="${e}" aria-pressed="${pick.a === e}">${CLANS[e].hero}</button>`).join(''); }
 $('netOpts').onclick = e => { const h = e.target.dataset.hero; if (!h || !net) return; pick.a = h; save(); play('ui'); netFighters(); if (net.meReady) netHello(true); };

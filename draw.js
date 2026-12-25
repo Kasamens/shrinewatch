@@ -12,7 +12,7 @@ function render() {
     plinth(c, x, y, i); if (s.hp <= 0) continue; icon(c, s.el, x, y - 20, 32); const low = k < .35 && !calm ? rand(-2, 2) : 0;
     c.globalAlpha = warn && tick % 16 < 6 ? .35 : 1; crystal(c, s.el, x + low, y - 84 + Math.sin(tick / 26 + l) * 4, tick / (3 + 4 * k) + l * 7, 96 * (1 + shiftFlash * .4)); c.globalAlpha = 1; }
   for (const i of [0, 1]) for (const l of liveLanes(g)) plate(i, l, g.s[i][l]);
-  g.p.forEach((p, i) => { const v = view[i], k = p.mv ? 1 - p.mv / p.mvT : 1, y = lerp(LY[p.from], LY[p.lane], k * k * (3 - 2 * k)) - (p.mv ? Math.sin(k * Math.PI) * 26 : 0), x = X(RULES.playerX[i]);
+  g.p.forEach((p, i) => { const v = view[i], k = p.mv ? 1 - p.mv / p.mvT : 1, at = lerp(LY[p.from], LY[p.lane], k * k * (3 - 2 * k)) - (p.mv ? Math.sin(k * Math.PI) * 26 : 0), x = X(RULES.playerX[i]), y = v.y = net?.on && i && v.y !== undefined ? lerp(v.y, at, .5) : at; // the friend's hops show up late, so ease them in
     if (g.dead[p.lane] && !p.mv) return;
     frame(c, p.clan, v.an, v.n || 0, x - (i ? -1 : 1) * 16 * (v.block / 30) ** 2 + (p.stun && !calm ? Math.sin(tick * 1.9) * 2 : 0), y + 2, 3, !!i, v.white > .4);
     if (p.wind) { const T = THROW[p.wind], z = .5 + Math.min(1, p.wt / T.start) * 1.2 + Math.min(1, p.charge / RULES.chargeTime) * 1.5; // the tell: which element, and how big

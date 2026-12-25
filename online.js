@@ -1,35 +1,5 @@
 /* Online play between two browsers. No server of our own: PeerJS introduces the two players, then the inputs go directly
-   from one to the other. Where the networks do not allow that, a public message relay passes them on (Relay, below). Only button presses are sent. Both sides run the same rules (sim.js) on the same inputs. */
-
-/* ---------- one input as one number ---------- */
-const packInput = r => (ELEMENTS.indexOf(r.throw) + 1) + 5 * (ELEMENTS.indexOf(r.hold) + 1) + 25 * (r.up ? 1 : 0) + 50 * (r.down ? 1 : 0) + 100 * (r.ult ? 1 : 0);
-const readInput = n => { n = Number.isInteger(n) && n > 0 && n < 200 ? n : 0; return { throw: ELEMENTS[n % 5 - 1] || null, hold: ELEMENTS[(n / 5 | 0) % 5 - 1] || null, up: (n / 25 | 0) % 2, down: (n / 50 | 0) % 2 && !((n / 25 | 0) % 2) ? 1 : 0, ult: n >= 100 ? 1 : 0 }; };
-
-/* ---------- lockstep: a frame runs only when both inputs for it are known ----------
-   My input is used `delay` frames after I press it, which gives it time to travel. A new part starts with every round. */
-class Lockstep {
-  constructor(delay, send) { this.delay = delay; this.send = send; this.part = 0; this.later = {}; this.old = null; this.begin(); }
-  begin() { this.f = 0; this.mine = Array(this.delay).fill(0); this.theirs = Array(this.delay).fill(0); this.sent = 0; this.sums = {}; for (const m of this.later[this.part] || []) this.take(m); }
-  nextPart() { this.old = { part: this.part, mine: this.mine }; delete this.later[this.part]; this.part++; this.begin(); }
-  /* returns [mine, theirs] for this frame, or null while the other side's input has not arrived */
-  frame(sample) { if (this.theirs[this.f] === undefined) return null; this.mine.push(sample()); const r = [this.mine[this.f], this.theirs[this.f]]; this.f++; this.flush(); return r; }
-  flush() { this.send({ t: 'in', p: this.part, b: this.sent, i: this.mine.slice(this.sent, this.sent + 240), k: this.theirs.length }); }
-  get(m) { if (!Number.isInteger(m.p) || !Number.isInteger(m.b) || !Array.isArray(m.i) || m.i.length > 240) return;
-    if (m.p === this.part) this.take(m); else if (m.p > this.part && m.p < this.part + 3) (this.later[m.p] ||= []).push(m);
-    else if (this.old && m.p === this.old.part && m.k < this.old.mine.length) this.send({ t: 'in', p: m.p, b: m.k, i: this.old.mine.slice(m.k, m.k + 240), k: 0 }); } // they still need the end of the last round
-  take(m) { m.i.forEach((n, j) => { const f = m.b + j; if (f === this.theirs.length) this.theirs.push(n); }); if (m.k > this.sent && m.k <= this.mine.length) this.sent = m.k; }
-}
-/* short fingerprint, to notice at once if the two games ever differ */
-const fingerprint = x => { const s = typeof x === 'string' ? x : JSON.stringify(x); let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h; };
-const gameVersion = () => fingerprint(['net 2', step, newRound, counterWon, hurtShrine].join() + JSON.stringify([RULES, THROW, CLANS, COUNTERS]));
-/* the same fight from the other side: each player sees themselves on the left */
-const seenFrom = (g, side) => !side ? g : { ...g, p: [g.p[1], g.p[0]], s: [g.s[1], g.s[0]], over: g.over === null || g.over === 2 ? g.over : 1 - g.over,
-  shots: g.shots.map(s => ({ ...s, o: 1 - s.o, x: 1000 - s.x, v: -s.v })), ev: g.ev.map(e => ({ ...e, ...('i' in e && { i: 1 - e.i }), ...('x' in e && { x: 1000 - e.x }) })) };
-/* a short press counts for a few frames, exactly as when playing alone, but worked out the same way on both sides */
-const newPress = () => ({ up: 0, down: 0, ult: 0 });
-function lastPress(b, r) { if (r.up) { b.up = 9; b.down = 0; } if (r.down) { b.down = 9; b.up = 0; } if (r.ult) b.ult = 9;
-  const q = { throw: r.throw, hold: r.hold }; for (const k of ['up', 'down', 'ult']) { q[k] = b[k] > 0; if (b[k] > 0) b[k]--; } return q; }
-const usedPress = (b, ev) => ev.forEach(e => { if (e.k === 'hop') b[e.i].up = b[e.i].down = 0; if (e.k === 'ult') b[e.i].ult = 0; });
+   from one to the other. Where the networks do not allow that, a public message relay passes them on (Relay, below). Only button presses are sent; rollback.js makes the same fight of them on both sides. */
 
 /* ---------- a timer that keeps its pace ----------
    Browsers slow a covered page down to one timer a second and stop its drawing, and then the friend has to wait. Timers in a worker keep going. every(f, gap) returns a function that stops it. */
@@ -71,7 +41,7 @@ class Mqtt { // hear(text)
   end() { this.dead = true; clearInterval(this.timer); clearTimeout(this.retry); const ws = this.ws; setTimeout(() => ws?.close(), 400); }
 }
 /* one player at the other end of the relay; used like a PeerJS connection. Inputs repeat themselves until they are confirmed
-   (Lockstep), so only the newest is sent. Pings may get lost. Everything else is numbered and repeated until the other side has it. */
+   (Rollback), so only the newest is sent. Pings may get lost. Everything else is numbered and repeated until the other side has it. */
 class RelayConn {
   constructor(out, gap = RELAY.gap) { Object.assign(this, { out, gap, relay: gap === RELAY.gap ? 'public' : 'own', again: Math.ceil(430 / gap), open: false, when: {}, inputs: new Map(), loose: [], wait: [], next: 1, seen: 0, owe: false, n: 0 }); this.halt = every(() => this.push(), gap); }
   on(k, f) { this.when[k] = f; if (k === 'open' && this.open) f(); }
@@ -132,8 +102,8 @@ class Link { // tell(kind, data): 'waiting', 'open', 'message', 'lost', 'trouble
   ping() { this.send({ t: 'ping', x: performance.now() }); }
   beat() { if (!this.conn?.open) return; this.ping(); if (!document.hidden && performance.now() - this.heard > (this.away ? 90000 : 12000)) this.drop(); }
   send(m) { if (this.conn?.open) try { this.conn.send(m); } catch { } }
-  /* frames of delay that cover the usual trip, from the slower of the recent measurements */
-  delay() { const a = [...this.rtt].sort((x, y) => x - y), t = a.length ? a[Math.floor(a.length * .75)] : 120; return Math.max(3, Math.min(20, Math.ceil(t / 2 / 16.7) + (this.conn?.relay === 'public' ? 4 : this.conn?.relay ? 3 : 2))); }
+  /* frames my own moves wait, from the slower of the recent trips. Rollback hides about seven frames well, so only a longer trip adds more than the usual two */
+  delay() { const a = [...this.rtt].sort((x, y) => x - y), t = a.length ? a[Math.floor(a.length * .75)] : 120, trip = Math.ceil(t / 2 / 16.7) + (this.conn?.relay === 'public' ? 4 : this.conn?.relay ? 3 : 2); return Math.max(2, Math.min(6, trip - 7)); }
   end() { this.dead = true; clearInterval(this.timer); clearTimeout(this.plan); clearTimeout(this.retry); clearTimeout(this.slow); document.removeEventListener('visibilitychange', this.wake); removeEventListener('online', this.wake); this.send({ t: 'bye' }); const p = this.peer; setTimeout(() => { p?.destroy(); this.endRelays(); }, 400); }
 }
-if (typeof module !== 'undefined') module.exports = { RelayConn, packInput, readInput, Lockstep, fingerprint, seenFrom, newPress, lastPress, usedPress };
+if (typeof module !== 'undefined') module.exports = { RelayConn };
