@@ -187,12 +187,12 @@ function step(g, inp) {
 /* Computer player. It presses the same buttons a person has, and only sees a wind-up after a reaction delay. level 0 (gentle) to 3 (fierce). */
 const newBrain = level => ({ level, wait: 20, hold: 0, bait: 0, saw: 0, sw: 0, swAt: -1 });
 function think(b, g, i, rnd = Math.random) {
-  const p = g.p[i], q = g.p[1 - i], L = b.level, C = CLANS[p.clan], skill = [0.08, 0.5, 0.75, 0.95][L], delay = [34, 24, 17, 12][L];
+  const p = g.p[i], q = g.p[1 - i], L = b.level, C = CLANS[p.clan], skill = [0.08, 0.25, 0.75, 0.95][L], delay = [34, 30, 17, 12][L];
   const pick = a => a[Math.floor(rnd() * a.length)], go = l => l < p.lane ? { up: 1 } : { down: 1 };
   b.saw = q.wind ? b.saw + 1 : 0;
   if (p.swT > 0) { // a perfect counter: decide once whether to switch, and a moment later do it
     if (b.sw !== p.swId) { b.sw = p.swId; const s = g.shots.find(s => s.id === p.swId), el = g.s[1 - i][p.lane].el, worth = s && (RULES.switchPow * versus(p.clan, el) > s.pow * versus(s.el, el) || q.lane === s.lane);
-      b.swAt = worth && rnd() < [0.15, 0.45, 0.7, 0.85][L] ? RULES.switchTime - Math.round([19, 15, 11, 8][L] + rnd() * 4) : -1; }
+      b.swAt = worth && rnd() < [0.15, 0.3, 0.7, 0.85][L] ? RULES.switchTime - Math.round([19, 15, 11, 8][L] + rnd() * 4) : -1; }
     if (p.swT <= b.swAt) { b.swAt = -1; return { throw: p.clan }; } }
   const incoming = g.shots.filter(s => s.o !== i && !s.hit).map(s => ({ s, t: (RULES.playerX[i] - s.x) / s.v, age: Math.abs(s.x - (s.sw ?? RULES.playerX[1 - i])) / Math.abs(s.v) }))
     .filter(x => x.t > 0 && x.age > delay * 0.7 && !g.shots.some(m => m.o === i && m.lane === x.s.lane && beats(m.el, x.s.el) && (m.x - x.s.x) * x.s.v > 0)).sort((x, y) => x.t - y.t);
@@ -208,7 +208,7 @@ function think(b, g, i, rnd = Math.random) {
   }
   if (p.stun || p.rec || p.mv || b.wait-- > 0) return {};
   b.wait = Math.round([16, 10, 6, 3][L] * (0.6 + rnd() * 0.8));
-  const start = (el, hold = 0, bait = 0) => { b.hold = hold ? THROW[el].start + hold : 0; b.bait = bait; b.wait += [170, 16, 8, 4][L]; return { throw: el, hold: hold ? el : null }; };
+  const start = (el, hold = 0, bait = 0) => { b.hold = hold ? THROW[el].start + hold : 0; b.bait = bait; b.wait += [170, 140, 8, 4][L]; return { throw: el, hold: hold ? el : null }; };
   if (p.ult >= 100 && !here && (q.stun || q.rec || q.energy < 2 && rnd() < skill || rnd() < 0.1 * skill)) return { ult: 1 };
   if (here) { // counter it, step aside from a charged one, or stand and block
     const may = q.swT > 0 && q.swId === here.s.id && rnd() < skill * 0.5 ? q.clan : here.s.el; // it may still switch: sometimes answer that instead
@@ -230,7 +230,7 @@ function think(b, g, i, rnd = Math.random) {
     const score = l => value(l, best(l)) * 0.06 + (g.s[i][l].el === best(l) ? skill * 0.4 : 0) + (l === q.lane ? -0.5 : 0.3) + (1 - g.s[1 - i][l].hp / g.s[1 - i][l].max) * 1.2 + rnd() * 1.6;
     const l = liveLanes(g).sort((x, y) => score(y) - score(x))[0]; return l !== undefined && l !== p.lane && rnd() < 0.12 ? go(l) : {}; }
   if (rnd() < skill * 0.18) return start(pick(ELEMENTS), 0, 1);
-  const el = rnd() < (L ? 0.2 + skill * 0.4 : 0.05) ? best(p.lane) : pick(ELEMENTS), need = chargeNeed(g, i, el), charge = (q.lane === p.lane && !q.wind ? 0.12 + skill * 0.25 : 0.06) + (need < RULES.chargeTime ? skill * 0.2 : 0);
+  const el = rnd() < [0.05, 0.15, 0.5, 0.58][L] ? best(p.lane) : pick(ELEMENTS), need = chargeNeed(g, i, el), charge = (q.lane === p.lane && !q.wind ? 0.12 + skill * 0.25 : 0.06) + (need < RULES.chargeTime ? skill * 0.2 : 0);
   const late = rnd() < 0.2 + skill * 0.7 ? rnd() * 5 : rnd() * 45; // good ones let go in the perfect moment, others hold too long
   return start(el, rnd() < charge ? need + 2 + Math.floor(late) : 0);
 }
