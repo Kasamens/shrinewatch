@@ -108,7 +108,7 @@ function step(g, inp) {
     if (p.rec > 0) { p.rec--; return; } // committed: no moving, throwing or guarding until this ends
     const d = (k.down ? 1 : 0) - (k.up ? 1 : 0);
     if (d && !p.quake && !(p.mix && p.mix.b) && (!p.mv || (c.airHop && p.mv < p.mvT - 2))) { let l = p.lane + d; if (g.dead[l]) l += d;
-      if (l >= 0 && l < 3) { if (p.wind) { gainEnergy(g, i, R.feintBack); g.ev.push({ k: 'feint', i, el: p.wind }); } moveTo(g, i, l, c.move); } }
+      if (l >= 0 && l < 3 && !g.dead[l]) { if (p.wind) { gainEnergy(g, i, R.feintBack); g.ev.push({ k: 'feint', i, el: p.wind }); } moveTo(g, i, l, c.move); } }
     if (p.mv) { p.mv--; return; }
     if (p.quake) return;
     if (p.mix) { // bar full and calling the elements: open to a hit; moving away calls it off and keeps the bar
