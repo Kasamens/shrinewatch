@@ -27,8 +27,8 @@ async function stats(request, env, url) {
   if (url.pathname !== '/stats/match') return dashboard(request, env, url, store);
   if (request.method !== 'POST') return new Response('POST only', { status: 405 });
   if (!allowed(request.headers.get('Origin'))) return new Response('Not allowed', { status: 403 });
-  if (+request.headers.get('Content-Length') > 2000) return new Response('Too big', { status: 413 });
-  const text = await request.text(); let m = null; try { m = text.length <= 2000 ? clean(JSON.parse(text)) : null; } catch { }
+  if (+request.headers.get('Content-Length') > 3000) return new Response('Too big', { status: 413 });
+  const text = await request.text(); let m = null; try { m = text.length <= 3000 ? clean(JSON.parse(text)) : null; } catch { }
   if (!m) return new Response('Not a match', { status: 400 });
   const r = await store.save(m); return new Response(null, { status: r === 'saved' ? 204 : 429 });
 }

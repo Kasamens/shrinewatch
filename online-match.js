@@ -35,7 +35,7 @@ function netTry() { if (!net.host || net.on || !net.meReady || !net.theirs?.read
   const d = { t: 'start', a: pick.a, b: n.theirs.el, arena: pick.arena, delay: n.link.delay(), match: n.match + 1, ...(statsOn() && n.theirs.stats && { id: statsId() }) }; // counted only if both players have match stats on
   n.link.send(d); netStart(d); }, 900); }
 function netStart(d) { net.match = d.match; net.els = [d.a, d.b]; net.arena = d.arena; net.on = true; net.statsId = statsOn() && /^[0-9a-z]{16}$/.test(d.id) ? d.id : null; net.meReady = false; net.theirs = null; net.friendPaused = false; const n = net, m = d.match;
-  net.lock = new Rollback(d.delay, net.side, x => n.link.send({ ...x, n: m })); startMatch(); if (tally) tally.via = net.link.conn?.relay; for (const x of net.early || []) if (x.n === m) net.lock.get(x); net.early = []; }
+  net.lock = new Rollback(d.delay, net.side, x => n.link.send({ ...x, n: m })); net.lock.sure = statsStep; startMatch(); if (tally) tally.via = net.link.conn?.relay; for (const x of net.early || []) if (x.n === m) net.lock.get(x); net.early = []; }
 function netOver() { net.on = false; $('mp').textContent += net.theirs?.ready ? ' Your friend wants a rematch.' : ''; $('again').textContent = 'Rematch'; netFighters(); }
 function netFighters() { const on = !!net && state === 'over' && !!net.link.conn; $('netOpts').hidden = !on; if (on) $('netOpts').innerHTML = ELEMENTS.map(e => `<button data-hero="${e}" aria-pressed="${pick.a === e}">${CLANS[e].hero}</button>`).join(''); }
 $('netOpts').onclick = e => { const h = e.target.dataset.hero; if (!h || !net) return; pick.a = h; save(); play('ui'); netFighters(); if (net.meReady) netHello(true); };

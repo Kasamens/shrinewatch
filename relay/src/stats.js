@@ -3,6 +3,10 @@ import { DurableObject } from 'cloudflare:workers';
 
 const EL = ['fire', 'water', 'air', 'earth'], MODES = ['arcade', 'cpu', 'two', 'online', 'train'], ENDS = ['finished', 'quit', 'left', 'lost'], VIA = ['direct', 'own', 'public'];
 export const COUNTS = ['fire', 'water', 'air', 'earth', 'charged', 'counter', 'perfect', 'block', 'hit', 'crush', 'feint', 'ult', 'empty', 'hop'];
+/* newer numbers, in the order the game sends them (MORE in the game's stats.js explains each); empty for matches from before they existed */
+export const MORE = [...['ans', 'blk', 'hit', 'dmg', 'brk'].flatMap(k => EL.map(e => k + '_' + e)), 'dmg_burn', 'brk_burn', 'brk_ult', 'u_behind', 'u_even', 'u_ahead', 'u_secs', 'u_land', 'u_count', 'u_dmg'];
+const AT = ['won_1', 'won_2', 'broken_1', 'broken_2']; // the score when the match ended: rounds won, and shrines lost in the open round
+const SCORE = '((m.won_1 - m.won_2) * 10 + m.broken_2 - m.broken_1)'; // above 0: side 1 is ahead
 /* The free plan allows 100,000 written and 5 million read rows a day for the whole account, and past that the match relay would stop too. So this keeps well below. */
 const MAX_PER_MINUTE = 60, MAX_PER_DAY = 5000, MAX_READ = 2e6;
 
@@ -12,10 +16,15 @@ export function clean(x) {
   if (!x || typeof x !== 'object' || !/^[0-9a-z]{16}$/.test(x.id) || !/^[0-9a-z]{1,12}$/.test(x.ver) || !one(x.mode, MODES) || !one(x.end, ENDS) || !int(x.secs, 3, 3600) || !int(x.rounds, 1, 9) || !Array.isArray(x.sides) || x.sides.length !== 2) return null;
   const m = { id: x.id, ver: x.ver, mode: x.mode, end: x.end, secs: x.secs, rounds: x.rounds, win: maybe(x.win, 0, 2), level: maybe(x.level, 0, 3), step: maybe(x.step, 0, 3), lesson: maybe(x.lesson, 0, 9), skipped: maybe(x.skipped, 0, 200),
     via: x.via === undefined || x.via === null ? null : one(x.via, VIA) ? x.via : NaN, trip: maybe(x.trip, 0, 5000), wait: maybe(x.wait, 0, 1000), sides: [] };
+  m.run = maybe(x.run, 0, 99); m.at = m.r = null; const more = x.r !== undefined;
+  if (more) { if (m.run === null || !Array.isArray(x.r) || x.r.length > 5 || !Array.isArray(x.at) || x.at.length !== 4 || x.at.some(v => !int(v, 0, 3))) return null; m.at = x.at; m.r = [];
+    for (const r of x.r) { if (!Array.isArray(r) || r.length !== 4 || !int(r[0], 0, 2) || !int(r[1], 0, 200) || !int(r[2], 0, 1)) return null; const first = maybe(r[3], 0, 2); if (Number.isNaN(first)) return null; m.r.push([r[0], r[1], r[2], first]); } }
   if ((x.end === 'finished') !== (m.win !== null) || (x.mode === 'online') !== (m.via !== null)) return null;
   if (Object.values(m).some(v => typeof v === 'number' && Number.isNaN(v))) return null;
   for (const s of x.sides) { if (!s || !one(s.clan, EL) || !int(s.human, 0, 1) || !Array.isArray(s.n) || s.n.length !== COUNTS.length || s.n.some(v => !int(v, 0, 6 * x.secs + 20))) return null;
-    const pads = maybe(s.pads, 0, 3); if (Number.isNaN(pads)) return null; m.sides.push({ clan: s.clan, human: s.human, pads, n: s.n }); }
+    const pads = maybe(s.pads, 0, 3), fps = maybe(s.fps, 0, 250), slow = maybe(s.slow, 0, 1000); if ([pads, fps, slow].some(Number.isNaN)) return null;
+    if (more && (!Array.isArray(s.x) || s.x.length !== MORE.length || s.x.some((v, i) => !int(v, 0, /^(dmg|u_dmg|u_secs)/.test(MORE[i]) ? 40 * x.secs + 1000 : 6 * x.secs + 20)))) return null;
+    m.sides.push({ clan: s.clan, human: s.human, pads, fps, slow, n: s.n, x: more ? s.x : null }); }
   return m;
 }
 
@@ -23,7 +32,10 @@ export class Stats extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.minute = [0, 0]; this.wrong = [0, 0];
     this.sql.exec(`CREATE TABLE IF NOT EXISTS matches (id TEXT PRIMARY KEY, hour INTEGER, ver TEXT, mode TEXT, end TEXT, secs INTEGER, rounds INTEGER, win INTEGER, level INTEGER, step INTEGER, lesson INTEGER, skipped INTEGER, via TEXT, trip INTEGER, wait INTEGER) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS sides (id TEXT, side INTEGER, clan TEXT, human INTEGER, pads INTEGER, ${COUNTS.map(c => c + ' INTEGER').join(', ')}, PRIMARY KEY (id, side)) WITHOUT ROWID;
-      CREATE TABLE IF NOT EXISTS usage (day INTEGER PRIMARY KEY, saves INTEGER, reads INTEGER);`); this.ready = new Map(); }
+      CREATE TABLE IF NOT EXISTS usage (day INTEGER PRIMARY KEY, saves INTEGER, reads INTEGER);
+      CREATE TABLE IF NOT EXISTS rounds (id TEXT, nr INTEGER, win INTEGER, secs INTEGER, sudden INTEGER, first INTEGER, PRIMARY KEY (id, nr)) WITHOUT ROWID;`);
+    const add = (table, cols) => { const have = this.sql.exec(`SELECT name FROM pragma_table_info('${table}')`).toArray().map(r => r.name); for (const c of cols) if (!have.includes(c)) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${c} INTEGER`); };
+    add('matches', ['run', ...AT]); add('sides', ['fps', 'slow', ...MORE]); this.ready = new Map(); }
   all(q, ...a) { const c = this.sql.exec(q, ...a), rows = c.toArray(); this.read = (this.read || 0) + c.rowsRead; return rows; }
   used(day) { return this.all('SELECT saves, reads FROM usage WHERE day = ?', day)[0] || { saves: 0, reads: 0 }; }
   use(day, saves, reads) { this.sql.exec('INSERT INTO usage VALUES (?1, ?2, ?3) ON CONFLICT (day) DO UPDATE SET saves = saves + ?2, reads = reads + ?3', day, saves, reads); }
@@ -32,12 +44,14 @@ export class Stats extends DurableObject {
     const min = Math.floor(now / 60000), day = Math.floor(now / 864e5), hour = Math.floor(now / 36e5);
     if (this.minute[0] !== min) this.minute = [min, 0]; if (++this.minute[1] > MAX_PER_MINUTE) return 'busy';
     if (this.used(day).saves >= MAX_PER_DAY) return 'full';
-    const old = this.all('SELECT end, secs FROM matches WHERE id = ?', m.id)[0], rank = e => ENDS.length - ENDS.indexOf(e), pads = Object.fromEntries(this.all('SELECT side, pads FROM sides WHERE id = ?', m.id).map(r => [r.side, r.pads]));
+    const old = this.all('SELECT end, secs FROM matches WHERE id = ?', m.id)[0], rank = e => ENDS.length - ENDS.indexOf(e), known = this.all('SELECT side, pads, fps, slow FROM sides WHERE id = ? ORDER BY side', m.id), put = (table, row) => { const k = Object.keys(row); this.sql.exec(`INSERT OR REPLACE INTO ${table} (${k.join()}) VALUES (${k.map(() => '?').join()})`, ...Object.values(row)); };
     this.ctx.storage.transactionSync(() => {
       if (!old || rank(m.end) > rank(old.end) || m.end === old.end && m.end !== 'finished' && m.secs >= old.secs) {
-        this.sql.exec('INSERT OR REPLACE INTO matches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', m.id, hour, m.ver, m.mode, m.end, m.secs, m.rounds, m.win, m.level, m.step, m.lesson, m.skipped, m.via, m.trip, m.wait);
-        m.sides.forEach((s, i) => this.sql.exec(`INSERT OR REPLACE INTO sides VALUES (${Array(5 + COUNTS.length).fill('?').join()})`, m.id, i, s.clan, s.human, s.pads ?? pads[i] ?? null, ...s.n));
-      } else m.sides.forEach((s, i) => { if (s.pads !== null && (pads[i] ?? null) === null) this.sql.exec('UPDATE sides SET pads = ? WHERE id = ? AND side = ?', s.pads, m.id, i); });
+        const { id, ver, mode, end, secs, rounds, win, level, step, lesson, skipped, via, trip, wait, run } = m, named = (keys, v) => Object.fromEntries(keys.map((k, i) => [k, v ? v[i] : null]));
+        put('matches', { id, hour, ver, mode, end, secs, rounds, win, level, step, lesson, skipped, via, trip, wait, run, ...named(AT, m.at) });
+        m.sides.forEach((s, side) => put('sides', { id, side, clan: s.clan, human: s.human, pads: s.pads ?? known[side]?.pads ?? null, fps: s.fps ?? known[side]?.fps ?? null, slow: s.slow ?? known[side]?.slow ?? null, ...named(COUNTS, s.n), ...named(MORE, s.x) }));
+        (m.r || []).forEach(([win, secs, sudden, first], nr) => put('rounds', { id, nr, win, secs, sudden, first }));
+      } else m.sides.forEach((s, i) => { if (s.pads !== null && known[i]?.pads === null || s.fps !== null && known[i]?.fps === null) this.sql.exec('UPDATE sides SET pads = coalesce(pads, ?), fps = coalesce(fps, ?), slow = coalesce(slow, ?) WHERE id = ? AND side = ?', s.pads, s.fps, s.slow, m.id, i); });
     });
     this.use(day, 1, 0); return 'saved';
   }
@@ -67,8 +81,20 @@ export class Stats extends DurableObject {
       moves: q(`SELECT CASE WHEN m.win = s.side THEN 'won' ELSE 'lost' END k, ${per} ${J} WHERE ${fight} AND s.human = 1 AND m.end = 'finished' AND m.win < 2 GROUP BY 1`),
       training: q(`SELECT m.lesson k, count(*) n, sum(m.skipped) skipped FROM matches m WHERE ${W} AND m.mode = 'train' GROUP BY 1 ORDER BY 1`),
       online: q(`SELECT m.via k, count(*) n, sum(m.end = 'lost') lost, avg(m.wait) wait, avg(m.trip) trip FROM matches m WHERE ${W} AND m.mode = 'online' GROUP BY 1 ORDER BY 2 DESC`),
+      /* from here on only matches that have the newer numbers */
+      again: q(`SELECT m.mode k, sum(m.end = 'finished') done, sum(m.run > 0) again, max(m.run) + 1 longest FROM matches m WHERE ${fight} AND m.run IS NOT NULL GROUP BY 1 ORDER BY 2 DESC`),
+      rounds: q(`SELECT m.mode k, count(*) n, avg(r.secs) secs, sum(r.sudden) sudden, sum(r.nr = 0) firsts, sum(r.nr = 2) thirds, sum(r.first < 2 AND r.win < 2) broke, sum(r.first < 2 AND r.win < 2 AND r.first = r.win) back, sum(r.nr = 0 AND r.win < 2 AND m.win < 2) opened, sum(r.nr = 0 AND r.win < 2 AND m.win < 2 AND r.win <> m.win) turned
+        FROM rounds r JOIN matches m ON m.id = r.id WHERE ${fight} AND m.end = 'finished' GROUP BY 1 ORDER BY 2 DESC`),
+      dealt: q(`SELECT ${[...COUNTS.slice(0, 4), ...MORE.filter(k => /^(hit|dmg|brk)_/.test(k))].map(k => `sum(s.${k}) ${k}`).join(', ')} ${J} WHERE ${fight} AND s.human = 1 AND s.dmg_burn IS NOT NULL`)[0],
+      faced: q(`SELECT ${EL.map(e => `sum(o.${e}) n_${e}, sum(s.ans_${e}) ans_${e}, sum(s.blk_${e}) blk_${e}, sum(o.hit_${e}) hit_${e}`).join(', ')} ${J} JOIN sides o ON o.id = s.id AND o.side = 1 - s.side WHERE ${fight} AND s.human = 1 AND s.dmg_burn IS NOT NULL`)[0],
+      ults: q(`SELECT s.clan k, sum(s.ult) n, ${MORE.filter(k => /^u_/.test(k)).map(k => `sum(s.${k}) ${k}`).join(', ')} ${J} WHERE ${fight} AND s.human = 1 AND s.dmg_burn IS NOT NULL GROUP BY 1`),
+      stops: q(`SELECT m.rounds k, count(*) n, sum(m.mode IN ('arcade', 'cpu')) solo, sum(m.mode IN ('arcade', 'cpu') AND ${SCORE} < 0) behind, sum(m.mode IN ('arcade', 'cpu') AND ${SCORE} = 0) even, sum(m.mode IN ('arcade', 'cpu') AND ${SCORE} > 0) ahead FROM matches m WHERE ${fight} AND m.end IN ('quit', 'left') AND m.won_1 IS NOT NULL GROUP BY 1 ORDER BY 1`),
+      smooth: q(`SELECT s.pads = 3 k, count(*) n, avg(s.fps) fps, sum(s.slow < 50) good, sum(s.slow >= 50 AND s.slow < 300) some, sum(s.slow >= 300) bad ${J} WHERE ${W} AND s.fps IS NOT NULL AND s.pads IS NOT NULL GROUP BY 1 ORDER BY 1`),
     };
   }
-  table() { const rows = this.all(`SELECT m.*, a.clan clan_1, a.human human_1, a.pads controls_1, ${COUNTS.map(c => `a.${c} ${c}_1`).join(', ')}, b.clan clan_2, b.human human_2, b.pads controls_2, ${COUNTS.map(c => `b.${c} ${c}_2`).join(', ')} FROM matches m JOIN sides a ON a.id = m.id AND a.side = 0 JOIN sides b ON b.id = m.id AND b.side = 1 ORDER BY m.hour DESC LIMIT 20000`);
-    if (!rows.length) return 'no matches yet\n'; const k = Object.keys(rows[0]).filter(x => x !== 'id' && x !== 'hour'); return ['time_utc', ...k].join() + '\n' + rows.map(r => [new Date(r.hour * 36e5).toISOString().slice(0, 13) + ':00', ...k.map(x => r[x] ?? '')].join()).join('\n') + '\n'; }
+  /* two queries put together here, because a query may return at most 100 columns */
+  table() { const rows = this.all('SELECT * FROM matches ORDER BY hour DESC LIMIT 20000'); if (!rows.length) return 'no matches yet\n';
+    const sides = {}, rounds = {}; for (const s of this.all('SELECT * FROM sides')) (sides[s.id] ||= [])[s.side] = s; for (const r of this.all('SELECT * FROM rounds ORDER BY id, nr')) (rounds[r.id] ||= []).push(`${['1', '2', 'draw'][r.win]} in ${r.secs}s${r.sudden ? ' sudden' : ''}`);
+    const k = Object.keys(rows[0]).filter(x => x !== 'id' && x !== 'hour'), S = Object.keys(Object.values(sides)[0][0]).filter(x => x !== 'id' && x !== 'side');
+    return ['time_utc', ...k, 'round_results', ...[1, 2].flatMap(i => S.map(x => `${x === 'pads' ? 'controls' : x}_${i}`))].join() + '\n' + rows.map(r => [new Date(r.hour * 36e5).toISOString().slice(0, 13) + ':00', ...k.map(x => r[x] ?? ''), (rounds[r.id] || []).join(' / '), ...[0, 1].flatMap(i => S.map(x => sides[r.id]?.[i]?.[x] ?? ''))].join()).join('\n') + '\n'; }
 }

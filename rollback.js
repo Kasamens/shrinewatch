@@ -34,7 +34,7 @@ class Rollback { // me: 0 the host, 1 the guest. delay: frames my own presses wa
   settle() { const to = Math.min(this.f, this.theirs.length), from = this.s; let wrong = false;
     while (this.s < to && !this.over) { const n = this.theirs[this.s]; if (n !== this.used[this.s]) wrong = true;
       for (const e of this.run(this.safe, this.mine[this.s], n)) { const k = evKey(e), i = showNow(e, this.me) ? this.shown.findIndex(x => x.k === k && Math.abs(x.f - this.s) < 12) : -1; if (i >= 0) this.shown.splice(i, 1); else this.ev.push(e); }
-      this.s++; if (this.s % 120 === 0) this.sums.push([this.s, fingerprint(this.safe.g)]); if (this.safe.g.over !== null) this.over = true; }
+      this.sure?.(this.safe.g); this.s++; if (this.s % 120 === 0) this.sums.push([this.s, fingerprint(this.safe.g)]); if (this.safe.g.over !== null) this.over = true; }
     if (this.over) { this.now = copySide(this.safe); this.flush(); return; }
     if (this.s !== from) this.shown = this.shown.filter(x => x.f > this.s - 12);
     if (!wrong) return; this.now = copySide(this.safe); for (const x of this.shown) if (x.f >= this.s) x.loose = true;

@@ -17,7 +17,7 @@ function afterRound() { if (demo()) { wins = [0, 0]; startRound(); return; }
   if (ladder) { if (!w) { if (ladder.at === 3) { t = 'Champion'; p = `${CLANS[pick.a].hero} has beaten all four fighters.`; b = 'Play again'; ladder.at = -1; } else { b = 'Next fight'; p += ` ${3 - ladder.at} to go.`; } } else b = 'Try again'; ladder.won = !w; }
   $('mt').textContent = t; $('mp').textContent = p; $('again').textContent = b; show('over'); if (net) netOver(); }
 const newLadder = () => ({ at: 0, list: [...ELEMENTS.filter(e => e !== pick.a), pick.a] });
-function again() { if (state === 'pause') return togglePause(); if (net) return netAgain(); if (ladder) { if (ladder.won) ladder.at++; ladder.won = false; } startMatch(); }
+function again() { if (state === 'pause') return togglePause(); if (net) return netAgain(); if (ladder) { if (ladder.won) ladder.at++; ladder.won = false; } inRow++; startMatch(); }
 function padMenu() { $('padOpts').hidden = !touch || pick.mode === 'two' || state !== 'pause'; $('padOpts').innerHTML = CONTROLS.map((n, i) => `<button data-pads="${i}" aria-pressed="${pick.pads === i}">${n}</button>`).join(''); }
 function togglePause() { if (net) net.link.send({ t: 'pause', on: state === 'fight' ? 1 : 0 }); if (state === 'fight') { $('mt').textContent = 'Paused'; $('mp').textContent = net ? 'Your friend waits until you resume.' : T ? 'Training settings' : 'Break two of three shrines to win the round.'; trainMenu(); $('again').textContent = 'Resume'; show('pause'); } else if (state === 'pause') { clearInput(); show('fight'); } }
 
@@ -33,7 +33,7 @@ function update() {
   if (phase === 'intro') { if (phaseT > 105) { phase = 'play'; phaseT = 0; clearInput(); } }
   else if (phase === 'play') {
     settle(); const tr = T && !demo(); if (tr) trainBefore(T, g);
-    if (net?.on && !demo()) { if (!netStep()) { phaseT--; return; } } else step(g, [0, 1].map(i => isHuman(i) ? human(i) : tr ? trainRival(T, g, brains[1]) : think(brains[i], g, i))); g.ev.forEach(react); statsFrame(g.ev);
+    if (net?.on && !demo()) { if (!netStep()) { phaseT--; return; } } else step(g, [0, 1].map(i => isHuman(i) ? human(i) : tr ? trainRival(T, g, brains[1]) : think(brains[i], g, i))); g.ev.forEach(react); if (!net?.on) statsStep(g);
     if (tr) { if (trainAfter(T, g)) play('heal', .7); coach(); }
     if (tick % 4 === 0) for (const s of g.shots) add({ t: 'd', x: X(s.x) - Math.sign(s.v) * 24, y: LY[s.lane] - 60 + rand(-8, 8), vx: 0, vy: s.el === 'earth' ? 1 : -.4, s: s.kind === 'shot' ? 5 : 8, col: EC[s.el][tick % 8 ? 0 : 2], l: 14 });
     if (tick % 10 === 0) for (const i of [0, 1]) g.s[i].forEach((s, l) => { if (s.burn > 0 && s.hp > 0) add({ t: 'd', x: X(RULES.shrineX[i]) + rand(-28, 28), y: LY[l] - rand(30, 90), vx: 0, vy: -1.6, s: 8, col: EC.fire[Math.random() < .5 ? 0 : 2], l: 24 }); });

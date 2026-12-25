@@ -3,7 +3,7 @@ let last = 0, acc = 0, drawn = 0;
 const advance = t => { acc += Math.max(0, Math.min(100, t - last)); last = t; while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; } };
 /* an online match goes on when the browser stops drawing a covered page; a page that knows it is hidden tells the friend and waits */
 const keepGoing = () => { const t = performance.now(); if (net?.on && !document.hidden && t - drawn > 60) advance(t); };
-function loop(t) { drawn = performance.now(); advance(t); render(); if (state === 'select' && tick % 3 === 0) drawCards(); requestAnimationFrame(loop); }
+function loop(t) { drawn = performance.now(); advance(t); render(); statsDrawn(t); if (state === 'select' && tick % 3 === 0) drawCards(); requestAnimationFrame(loop); }
 const boot = d => { if (d?.pick) Object.assign(pick, d.pick); if (d?.ladder !== undefined) { ladder = d.ladder; T = pick.mode === 'train' ? newTraining() : null; startMatch(); wins = d.wins; round = d.round; startRound(); togglePause(); } else { startRound(); if (joinCode && online) { pick.mode = 'online'; menuSelect(); show('select'); } else show('title'); for (let i = 0; i < 260; i++) step(g, [think(brains[0], g, 0), think(brains[1], g, 1)]); if (g.over !== null) startRound(); }
   const ready = () => { fillHow(); paintArena(); render(); drawCards(); }; if (imagesLeft) onArt.push(ready); else ready();
   new ResizeObserver(size).observe($('stage')); requestAnimationFrame(t => { last = t; loop(t); }); };

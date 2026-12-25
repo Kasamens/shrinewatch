@@ -13,7 +13,7 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { pick.m
 function privacy() { $('statsNow').textContent = statsOn() ? 'Match stats are on.' : 'Match stats are off.'; $('statsSwitch').textContent = statsOn() ? 'Turn off' : 'Turn on'; }
 $('privacyLine').hidden = !statsURL; $('privacyBtn').onclick = () => { privacy(); show('privacy'); }; $('privacyBack').onclick = () => show('title'); $('statsSwitch').onclick = () => { setStats(!statsOn()); play('ui'); privacy(); };
 $('howBtn').onclick = () => show('how'); $('howBack').onclick = $('back').onclick = () => show('title');
-$('go').onclick = () => { if (pick.mode === 'online') return netLobby(); T = pick.mode === 'train' ? newTraining() : null; ladder = pick.mode === 'arcade' ? newLadder() : null; startMatch(); };
+$('go').onclick = () => { if (pick.mode === 'online') return netLobby(); T = pick.mode === 'train' ? newTraining() : null; ladder = pick.mode === 'arcade' ? newLadder() : null; inRow = 0; startMatch(); };
 $('again').onclick = again; $('pause').onclick = togglePause; $('quit').onclick = () => { statsEnd('quit'); netLeave(); joinCode = ''; ladder = T = null; wins = [0, 0]; round = 1; show('title'); startRound(); };
 const muteText = () => $('mute').textContent = audio.muted ? 'Unmute' : 'Mute'; $('mute').onclick = () => { setMute(!audio.muted); muteText(); $('mute').blur(); }; muteText();
 const row = (r, h) => `<tr>${r.map(x => `<${h || 'td'}>${x}</${h || 'td'}>`).join('')}</tr>`;
