@@ -275,7 +275,7 @@ function netSum(k, h) { if (net.sums[k] === undefined) net.sums[k] = h; else if 
 function netLobby() { ladder = T = null; typed = ''; show('online'); if (joinCode) netOpen(joinCode, false); else netShow('choose'); }
 function netShow(k, note) { $('onChoose').hidden = k !== 'choose'; $('onCode').hidden = k !== 'invite'; $('onNote').textContent = note || ''; $('typed').textContent = (typed + '______').slice(0, 6).split('').join(' '); $('join').disabled = typed.length < 6; }
 const netURL = () => location.href.split(/[?#]/)[0] + '?play=' + net.link.code;
-function netOpen(code, host) { netLeave(); const link = new Link(code, host, (k, d) => { if (net?.link === link) netHear(k, d); }); net = { early: [], link, host, side: host ? 0 : 1, on: false, match: 0, theirs: null, meReady: false, sums: {}, wait: 0, friendPaused: false };
+function netOpen(code, host) { netLeave(); const link = new Link(code, host, (k, d) => { if (net?.link === link) netHear(k, d); }); net = { early: [], link, host, side: host ? 0 : 1, on: false, match: 0, theirs: null, meReady: false, sums: {}, wait: 0, friendPaused: false, halt: every(() => keepGoing(), 16) };
   if (host) { $('code').textContent = code.slice(0, 3) + ' ' + code.slice(3); netShow('invite', 'Getting your code ready...'); } else netShow('join', 'Looking for your friend...'); }
 function netHear(k, d) {
   if (k === 'waiting') netShow('invite', 'Waiting for your friend. Keep this page open.');
@@ -302,7 +302,7 @@ function netFighters() { const on = !!net && state === 'over' && !!net.link.conn
 $('netOpts').onclick = e => { const h = e.target.dataset.hero; if (!h || !net) return; pick.a = h; save(); play('ui'); netFighters(); if (net.meReady) netHello(true); };
 function netAgain() { if (!net.link.conn?.open) { const { code, host } = net.link; show('online'); return netOpen(code, host); } $('mp').textContent = 'Waiting for your friend...'; netHello(true); }
 function netEnd(t, p) { if (!net) return; const n = net; if (state === 'online') { netLeave(); netShow('choose', t + '. ' + p); return; } n.on = false; n.link.end(); n.link.conn = null; cut = null; if (state === 'over') $('mp').textContent = p; else { $('mt').textContent = t; $('mp').textContent = p; } $('again').textContent = n.host ? 'Invite again' : 'Join again'; show('over'); }
-function netLeave() { if (!net) return; const n = net; net = null; clearTimeout(n.soon); n.link.end(); }
+function netLeave() { if (!net) return; const n = net; net = null; n.halt(); clearTimeout(n.soon); n.link.end(); }
 function netNote() { const away = net.friendPaused && net.on, s = away ? 'Your friend paused the game' : net.wait > 40 ? 'Waiting for your friend...' : ''; if (!s || state !== 'fight') return; c.fillStyle = '#17141fd0'; c.fillRect(0, H / 2 - 44, W, 80); label(c, s, W / 2, H / 2 + 8, fit(s, 40), '#fff3d0', 'center'); }
 document.addEventListener('visibilitychange', () => net?.link.send({ t: 'away', on: document.hidden ? 1 : 0 }));
 addEventListener('pagehide', () => net?.link.send({ t: 'bye' })); // closed the page: tell the friend at once
@@ -317,8 +317,11 @@ $('share').onclick = async () => { const url = netURL(); if (navigator.share && 
 const shareText = $('share').textContent = touch && navigator.share ? 'Send the link' : 'Copy the link';
 if (online) document.querySelector('[data-mode=online]').hidden = false;
 
-let last = 0, acc = 0;
-function loop(t) { acc += Math.min(100, t - last); last = t; while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; } render(); if (state === 'select' && tick % 3 === 0) drawCards(); requestAnimationFrame(loop); }
+let last = 0, acc = 0, drawn = 0;
+const advance = t => { acc += Math.max(0, Math.min(100, t - last)); last = t; while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; } };
+/* an online match goes on when the browser stops drawing a covered page; a page that knows it is hidden tells the friend and waits */
+const keepGoing = () => { const t = performance.now(); if (net?.on && !document.hidden && t - drawn > 60) advance(t); };
+function loop(t) { drawn = performance.now(); advance(t); render(); if (state === 'select' && tick % 3 === 0) drawCards(); requestAnimationFrame(loop); }
 const boot = d => { if (d?.pick) Object.assign(pick, d.pick); if (d?.ladder !== undefined) { ladder = d.ladder; T = pick.mode === 'train' ? newTraining() : null; startMatch(); wins = d.wins; round = d.round; startRound(); togglePause(); } else { startRound(); if (joinCode && online) { pick.mode = 'online'; menuSelect(); show('select'); } else show('title'); for (let i = 0; i < 260; i++) step(g, [think(brains[0], g, 0), think(brains[1], g, 1)]); if (g.over !== null) startRound(); }
   const ready = () => { fillHow(); paintArena(); render(); drawCards(); }; if (imagesLeft) onArt.push(ready); else ready();
   new ResizeObserver(size).observe($('stage')); requestAnimationFrame(t => { last = t; loop(t); }); };

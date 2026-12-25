@@ -31,6 +31,14 @@ function lastPress(b, r) { if (r.up) { b.up = 9; b.down = 0; } if (r.down) { b.d
   const q = { throw: r.throw, hold: r.hold }; for (const k of ['up', 'down', 'ult']) { q[k] = b[k] > 0; if (b[k] > 0) b[k]--; } return q; }
 const usedPress = (b, ev) => ev.forEach(e => { if (e.k === 'hop') b[e.i].up = b[e.i].down = 0; if (e.k === 'ult') b[e.i].ult = 0; });
 
+/* ---------- a timer that keeps its pace ----------
+   Browsers slow a covered page down to one timer a second and stop its drawing, and then the friend has to wait. Timers in a worker keep going. every(f, gap) returns a function that stops it. */
+const every = (() => { const jobs = new Set(); let w = null;
+  const run = () => { const now = performance.now(); for (const j of [...jobs]) if (jobs.has(j) && now >= j.due) { j.due = Math.max(j.due + j.gap, now); j.f(); } };
+  const start = () => { if (w) return; try { const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 8)'])), k = new Worker(url); k.onmessage = () => { URL.revokeObjectURL(url); k.onmessage = run; run(); }; w = { stop: () => k.terminate() }; k.onerror = plain; } catch { plain(); } };
+  const plain = () => { w?.stop(); const t = setInterval(run, 8); w = { stop: () => clearInterval(t) }; };
+  return (f, gap) => { const j = { f, gap, due: performance.now() + gap }; jobs.add(j); start(); return () => { jobs.delete(j); if (!jobs.size && w) { w.stop(); w = null; } }; }; })();
+
 /* ---------- the relays, for when a direct connection does not open ----------
    First our own (relay/ in the repository, a Cloudflare Worker with one room per code). If that does not answer, a public one:
    a very small MQTT client over a secure WebSocket. The two players meet under their code: the host listens on .../h, the guest on .../g.
@@ -65,7 +73,7 @@ class Mqtt { // hear(text)
 /* one player at the other end of the relay; used like a PeerJS connection. Inputs repeat themselves until they are confirmed
    (Lockstep), so only the newest is sent. Pings may get lost. Everything else is numbered and repeated until the other side has it. */
 class RelayConn {
-  constructor(out, gap = RELAY.gap) { Object.assign(this, { out, gap, relay: gap === RELAY.gap ? 'public' : 'own', again: Math.ceil(430 / gap), open: false, when: {}, inputs: new Map(), loose: [], wait: [], next: 1, seen: 0, owe: false, n: 0 }); this.timer = setInterval(() => this.push(), gap); }
+  constructor(out, gap = RELAY.gap) { Object.assign(this, { out, gap, relay: gap === RELAY.gap ? 'public' : 'own', again: Math.ceil(430 / gap), open: false, when: {}, inputs: new Map(), loose: [], wait: [], next: 1, seen: 0, owe: false, n: 0 }); this.halt = every(() => this.push(), gap); }
   on(k, f) { this.when[k] = f; if (k === 'open' && this.open) f(); }
   start() { if (this.open || this.gone) return; this.open = true; this.when.open?.(); }
   send(m) { if (m.t === 'in') this.inputs.set(m.p, m); else if (m.t === 'ping' || m.t === 'pong') { if (this.loose.length < 8) this.loose.push(m); } else this.wait.push({ q: this.next++, m, at: 0 }); }
@@ -75,7 +83,7 @@ class RelayConn {
   get(d) { if (this.gone) return; if (d.a > 0) this.wait = this.wait.filter(x => x.q > d.a);
     if (Array.isArray(d.c)) { this.owe = true; for (const x of d.c) if (x && x.q === this.seen + 1) { this.seen = x.q; this.when.data?.(x.m); if (this.gone) return; } }
     if (Array.isArray(d.m)) for (const m of d.m.slice(0, 12)) if (!this.gone) this.when.data?.(m); }
-  stop() { this.gone = true; this.open = false; clearInterval(this.timer); }
+  stop() { this.gone = true; this.open = false; this.halt(); }
   close() { if (this.gone) return; for (const x of this.wait) x.at = 0; this.push(); this.out({ bye: 1 }); this.stop(); this.when.close?.(); }
 }
 /* both sides of the meeting under a code; give(conn) hands over a connection that is about to open */
