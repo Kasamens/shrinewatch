@@ -17,7 +17,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #title p{max-width:26em}
 #title nav{display:grid;gap:10px;width:min(340px,100%)}#title nav button{text-align:left}
 small{font-size:14px;max-width:46em;opacity:.85}small a{color:inherit}
-#select,#how{background:#17141fe6}
+#select,#how,#privacy{background:#17141fe6}
+#privacy .text{display:grid;gap:10px;max-width:44em;text-align:left}#privacy .text b{color:var(--hot)}
+button.link{font:inherit;color:inherit;background:none;border:0;box-shadow:none;padding:6px 2px;margin:-6px 0;min-height:0;text-decoration:underline}button.link:hover{background:none}
 h2{font-size:clamp(28px,4.6cqw,50px);line-height:1.05;color:var(--hot);text-shadow:3px 3px 0 var(--red)}
 #cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;width:min(1040px,100%)}
 #cards button{--c:#888;display:flex;flex-direction:column;align-items:stretch;padding:0;overflow:hidden;background:#2b2636;text-align:left;position:relative}
@@ -53,7 +55,7 @@ body.training #tools{width:min(46%,600px)}
   body.menu #stage{min-height:100%}#title{background:linear-gradient(#17141fe0,#17141fc0)}
 }
 @container (max-height:480px) and (orientation:landscape){
-  #select .note{display:none}#opts{gap:6px 18px}#opts>div{gap:6px}#opts button{font-size:15px;min-height:40px;padding:3px 9px}#padOpts button,#netOpts button{font-size:15px;min-height:40px}#online p{font-size:17px}#code{font-size:48px}#select #cards canvas{height:60px}
+  #select .note{display:none}#opts{gap:6px 18px}#opts>div{gap:6px}#opts button{font-size:15px;min-height:40px;padding:3px 9px}#padOpts button,#netOpts button{font-size:15px;min-height:40px}#online p,#privacy p{font-size:17px}#privacy .text{gap:6px;max-width:52em}#code{font-size:48px}#select #cards canvas{height:60px}
   body.training.touch #tools{width:calc(27% + 136px)}body.training.touch #tools button{padding:4px;min-width:58px}
   .bar{position:sticky;bottom:-10px;z-index:3;width:100%;padding:8px 0;background:#17141ff2}#title small{font-size:12px}
   #coach{top:4px;padding:3px 8px;width:27%}#coach h3{font-size:15px}#coach p{font-size:14px;line-height:1.1;margin:0 0 3px}#coach b{font-size:14px}#coach button{min-height:30px;font-size:14px}#msg h2{font-size:32px}#trainOpts{gap:6px}#trainOpts button{min-height:40px;font-size:15px}

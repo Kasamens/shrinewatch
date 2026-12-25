@@ -9,9 +9,12 @@ function drawCards() { if (imagesLeft) return; document.querySelectorAll('#cards
 $('cards').onclick = e => { const b = e.target.closest('[data-el]'); if (!b) return; const el = b.dataset.el; pick[who2 ? 'b' : 'a'] = el; play('ui'); if (pick.mode !== 'arcade' && pick.mode !== 'online' && !who2) who2 = 1; save(); menuSelect(); document.querySelector(`[data-el=${el}]`).focus(); };
 $('opts').onclick = e => { const d = e.target.dataset; if (d.who) who2 = +d.who; else if (d.opt) pick[d.opt] = +d.v; else return; play('ui'); save(); if (d.opt === 'arena') { arena = AK[pick.arena]; paintArena(); } menuSelect(); document.querySelector(d.who ? `[data-who="${d.who}"]` : `[data-opt=${d.opt}][data-v="${d.v}"]`).focus(); };
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { pick.mode = b.dataset.mode; who2 = 0; save(); menuSelect(); show('select'); });
+/* what is sent after a match, and the switch for it (stats.js) */
+function privacy() { $('statsNow').textContent = statsOn() ? 'Match stats are on.' : 'Match stats are off.'; $('statsSwitch').textContent = statsOn() ? 'Turn off' : 'Turn on'; }
+$('privacyLine').hidden = !statsURL; $('privacyBtn').onclick = () => { privacy(); show('privacy'); }; $('privacyBack').onclick = () => show('title'); $('statsSwitch').onclick = () => { setStats(!statsOn()); play('ui'); privacy(); };
 $('howBtn').onclick = () => show('how'); $('howBack').onclick = $('back').onclick = () => show('title');
 $('go').onclick = () => { if (pick.mode === 'online') return netLobby(); T = pick.mode === 'train' ? newTraining() : null; ladder = pick.mode === 'arcade' ? newLadder() : null; startMatch(); };
-$('again').onclick = again; $('pause').onclick = togglePause; $('quit').onclick = () => { netLeave(); joinCode = ''; ladder = T = null; wins = [0, 0]; round = 1; show('title'); startRound(); };
+$('again').onclick = again; $('pause').onclick = togglePause; $('quit').onclick = () => { statsEnd('quit'); netLeave(); joinCode = ''; ladder = T = null; wins = [0, 0]; round = 1; show('title'); startRound(); };
 const muteText = () => $('mute').textContent = audio.muted ? 'Unmute' : 'Mute'; $('mute').onclick = () => { setMute(!audio.muted); muteText(); $('mute').blur(); }; muteText();
 const row = (r, h) => `<tr>${r.map(x => `<${h || 'td'}>${x}</${h || 'td'}>`).join('')}</tr>`;
 function fillHow() { const pic = Object.fromEntries(ELEMENTS.map(e => [e, `<img src="${iconURL(e)}" alt="">${NAME(e)}`]));
@@ -26,7 +29,7 @@ $('padOpts').onclick = e => { const n = e.target.dataset.pads; if (n === undefin
 let said = '';
 function coach() { const L = lesson(T), text = L ? (touch && (padsOn() && (pick.pads ? L.tap : L.slide) || L.swipe) || L.key) : T.rival === 'fights' ? 'Your rival fights back. Shrines repair themselves.' : 'Try anything. Shrines repair themselves.', head = L ? `${T.step + 1} of ${LESSONS.length}: ${L.name}` : 'Free practice', note = L ? (T.done ? 'Done!' : `${T.count} of ${L.need}`) : '';
   const now = head + text + note; if (now === said) return; said = now; $('ch').textContent = head; $('ct').textContent = text; $('cn').textContent = note; $('coach').classList.toggle('done', !!T.done); $('skip').textContent = L ? 'Skip' : 'Settings'; }
-$('skip').onclick = () => { $('skip').blur(); if (!lesson(T)) return togglePause(); T.step++; T.count = T.done = T.t = 0; T.seen.clear(); coach(); };
+$('skip').onclick = () => { $('skip').blur(); if (!lesson(T)) return togglePause(); if (tally) tally.skipped++; T.step++; T.count = T.done = T.t = 0; T.seen.clear(); coach(); };
 function trainMenu() { if (!T) return; const b = (k, v, on, n) => `<button data-t="${k}" data-v="${v}" aria-pressed="${on}">${n}</button>`;
   $('trainOpts').innerHTML = `<div><b>Rival</b>${Object.keys(RIVALS).map(k => b('rival', k, !lesson(T) && T.rival === k, RIVALS[k])).join('')}</div><div><b>Your energy</b>${b('energy', 1, T.energy, 'Endless')}${b('energy', '', !T.energy, 'Normal')}</div><div><b>Your ultimate</b>${b('ult', 1, T.ult, 'Always ready')}${b('ult', '', !T.ult, 'Normal')}</div><div>${b('lessons', 1, false, 'Restart lessons')}</div>`; }
 $('trainOpts').onclick = e => { const d = e.target.dataset; if (!d.t) return; play('ui'); if (d.t === 'lessons') { T.step = 0; startRound(); return togglePause(); }

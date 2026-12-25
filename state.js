@@ -15,5 +15,5 @@ let state = 'title', arena = 'dusk', ladder = null, T = null; // T: training, wh
 let g, brains, wins = [0, 0], round = 1, phase = 'intro', phaseT = 0, view, tick = 0, freeze = 0, shake = 0, cut = null, drop = [0, 0, 0], shiftFlash = 0;
 const touch = matchMedia('(pointer:coarse)').matches || /[?&]touch/.test(location.search);
 const padsOn = () => touch && pick.pads !== 2 && pick.mode !== 'two' && !demo(); // on phones, pads: 0 joystick + swipe, 1 joystick + tap, 2 one-handed swipes
-const demo = () => state === 'title' || state === 'select' || state === 'how' || state === 'online';
+const demo = () => state === 'title' || state === 'select' || state === 'how' || state === 'online' || state === 'privacy';
 const isHuman = i => !demo() && (i === 0 || pick.mode === 'two');

@@ -3,7 +3,7 @@
 function startRound() { if (net?.on && !demo()) netRound(); else g = newRound(pick.a, ladder && !demo() ? ladder.list[ladder.at] : pick.b, (round * 3 + (ladder ? ladder.at : 0)) % 8);
   brains = [newBrain(2), newBrain(demo() ? 2 : ladder ? ladder.at : pick.level)];
   view = [0, 1].map(() => ({ an: 'idle', t: 0, act: null, block: 0, white: 0, empty: 0 })); fx = []; drop = [0, 0, 0]; freeze = 0; cut = null; if (T && !demo()) T = Object.assign(newTraining(), { step: T.step, rival: T.rival, energy: T.energy, ult: T.ult }); phase = demo() || T ? 'play' : 'intro'; phaseT = 0; shake = 0; clearInput(); }
-function startMatch() { wins = [0, 0]; round = 1; arena = net?.on ? AK[net.arena] : ladder ? AK[ladder.at % 3] : AK[pick.arena]; paintArena(); show('fight'); startRound(); }
+function startMatch() { wins = [0, 0]; round = 1; arena = net?.on ? AK[net.arena] : ladder ? AK[ladder.at % 3] : AK[pick.arena]; paintArena(); show('fight'); startRound(); statsStart(); }
 function endRound() { if (g.over < 2) wins[g.over]++; else { wins[0]++; wins[1]++; } phase = 'done'; phaseT = 0; if (!demo()) play('win', .5); }
 const matchOver = () => Math.max(...wins) >= RULES.roundsToWin;
 function afterRound() { if (demo()) { wins = [0, 0]; startRound(); return; }
@@ -13,6 +13,7 @@ function afterRound() { if (demo()) { wins = [0, 0]; startRound(); return; }
   if (w === 2) { t = 'Draw'; p = 'Both sides fell together.'; }
   else if (pick.mode === 'two') { t = `Player ${w + 1} wins`; p = `${CLANS[g.p[w].clan].hero} takes it ${wins[w]} to ${wins[1 - w]}.`; }
   else if (!w) { t = 'You win'; p = `${foe} is beaten, ${wins[0]} to ${wins[1]}.`; } else { t = 'You lose'; p = `${foe} takes it, ${wins[1]} to ${wins[0]}.`; }
+  statsEnd('finished', w);
   if (ladder) { if (!w) { if (ladder.at === 3) { t = 'Champion'; p = `${CLANS[pick.a].hero} has beaten all four fighters.`; b = 'Play again'; ladder.at = -1; } else { b = 'Next fight'; p += ` ${3 - ladder.at} to go.`; } } else b = 'Try again'; ladder.won = !w; }
   $('mt').textContent = t; $('mp').textContent = p; $('again').textContent = b; show('over'); if (net) netOver(); }
 const newLadder = () => ({ at: 0, list: [...ELEMENTS.filter(e => e !== pick.a), pick.a] });
@@ -32,7 +33,7 @@ function update() {
   if (phase === 'intro') { if (phaseT > 105) { phase = 'play'; phaseT = 0; clearInput(); } }
   else if (phase === 'play') {
     settle(); const tr = T && !demo(); if (tr) trainBefore(T, g);
-    if (net?.on && !demo()) { if (!netStep()) { phaseT--; return; } } else step(g, [0, 1].map(i => isHuman(i) ? human(i) : tr ? trainRival(T, g, brains[1]) : think(brains[i], g, i))); g.ev.forEach(react);
+    if (net?.on && !demo()) { if (!netStep()) { phaseT--; return; } } else step(g, [0, 1].map(i => isHuman(i) ? human(i) : tr ? trainRival(T, g, brains[1]) : think(brains[i], g, i))); g.ev.forEach(react); statsFrame(g.ev);
     if (tr) { if (trainAfter(T, g)) play('heal', .7); coach(); }
     if (tick % 4 === 0) for (const s of g.shots) add({ t: 'd', x: X(s.x) - Math.sign(s.v) * 24, y: LY[s.lane] - 60 + rand(-8, 8), vx: 0, vy: s.el === 'earth' ? 1 : -.4, s: s.kind === 'shot' ? 5 : 8, col: EC[s.el][tick % 8 ? 0 : 2], l: 14 });
     if (tick % 10 === 0) for (const i of [0, 1]) g.s[i].forEach((s, l) => { if (s.burn > 0 && s.hp > 0) add({ t: 'd', x: X(RULES.shrineX[i]) + rand(-28, 28), y: LY[l] - rand(30, 90), vx: 0, vy: -1.6, s: 8, col: EC.fire[Math.random() < .5 ? 0 : 2], l: 24 }); });
