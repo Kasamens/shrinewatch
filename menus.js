@@ -2,13 +2,14 @@
    Every choice is a labelled row of buttons, made by rows() and carried out by choose(). */
 const CONTROLS = ['Joystick + swipe', 'Joystick + tap', 'One-handed'], MODES = {
   arcade: ['Arcade', 'Beat all four fighters in a row. Each fight is harder than the last.', 'Fight'], cpu: ['Duel', 'One match against the computer.', 'Fight'],
-  two: ['Two players', 'Pick a fighter each.', 'Fight'], online: ['Play online', 'Pick your fighter, then invite your friend.', 'Next'], train: ['Training', 'A short first fight, or ten lessons with free practice after them.', 'Start'] };
+  two: ['Two players', 'Pick a fighter each.', 'Fight'], online: ['Play online', 'Pick your fighter, then invite your friend.', 'Next'], train: ['Training', 'Basic has six short lessons, Advanced has seven harder ones.', 'Start'] };
+const GUIDE = ['basic', 'basic', 'advanced', 'free']; // pick.guide to a course; 1 is the first fight
 const pics = {}, pic = e => imagesLeft ? '' : pics[e] ||= `<img src="${iconURL(e)}" alt="">`;
 const list = names => names.map((n, i) => [i, n]), heroes = () => ELEMENTS.map(e => [e, pic(e) + CLANS[e].hero]);
 const button = (k, now) => ([v, n]) => `<button data-set="${k}" data-v="${v}" aria-pressed="${String(v) === String(now)}">${n}</button>`;
 const rows = all => all.filter(Boolean).map(([name, k, options, now]) => `<div data-row="${k}"><b>${name}</b><div role="group" aria-label="${name}">${options.map(button(k, now)).join('')}</div></div>`).join('');
 const ROW = { level: () => ['Computer', 'level', list(LEVELS), pick.level], arena: () => ['Arena', 'arena', list(AK.map(k => ARENAS[k][0])), pick.arena], sound: () => ['Sound', 'sound', [[1, 'On'], [0, 'Off']], audio.muted ? 0 : 1],
-  guide: () => ['Start with', 'guide', [[0, 'Ten lessons'], [1, 'First fight']], pick.guide], buzz: () => canBuzz && ['Vibration', 'buzz', [[1, 'On'], [0, 'Off']], pick.buzz],
+  guide: () => ['Start with', 'guide', [[1, 'First fight'], [0, 'Basic'], [2, 'Advanced'], [3, 'Free practice']], pick.guide], buzz: () => canBuzz && ['Vibration', 'buzz', [[1, 'On'], [0, 'Off']], pick.buzz],
   pads: () => touch && ['Controls', 'pads', list(CONTROLS), pick.pads], stats: () => statsURL && ['Match stats', 'stats', [[1, 'On'], [0, 'Off']], statsOn() ? 1 : 0] };
 
 /* choosing fighters: you on the left, your rival on the right, each with their own four buttons */
@@ -46,7 +47,7 @@ if (touch) $('twoHint').textContent = 'One screen';
 link('howBtn', 'how'); link('setBtn', 'settings'); link('privacyBtn', 'privacy'); link('howBack', 'title'); link('back', 'title'); link('setBack', 'title'); $('privacyBack').onclick = () => show(from === 'title' ? 'title' : 'settings');
 $('privacyLine').hidden = !statsURL;
 $('firstBtn').onclick = startFirst;
-$('go').onclick = () => { met(); if (pick.mode === 'online') return netLobby(); if (pick.mode === 'train' && pick.guide) return startFirst(); T = pick.mode === 'train' ? newTraining() : null; ladder = pick.mode === 'arcade' ? newLadder() : null; inRow = 0; startMatch(); };
+$('go').onclick = () => { met(); if (pick.mode === 'online') return netLobby(); if (pick.mode === 'train' && pick.guide === 1) return startFirst(); T = pick.mode === 'train' ? newTraining(GUIDE[pick.guide]) : null; ladder = pick.mode === 'arcade' ? newLadder() : null; inRow = 0; startMatch(); };
 const leave = to => { statsEnd('quit'); netLeave(); joinCode = ''; ladder = T = null; wins = [0, 0]; round = 1; show(to); startRound(); };
 $('again').onclick = again; $('pause').onclick = togglePause; $('quit').onclick = () => leave('title'); $('change').onclick = () => leave('select');
 const muteText = () => $('mute').textContent = audio.muted ? 'Unmute' : 'Mute'; $('mute').onclick = () => { setMute(!audio.muted); muteText(); $('mute').blur(); }; muteText();
@@ -94,13 +95,14 @@ function fillHow() { const pic = Object.fromEntries(ELEMENTS.map(e => [e, `<img 
 
 /* training: the lesson card, and the settings on the pause screen */
 let said = '';
-function coach() { const L = lesson(T), text = T.tip && !T.done ? 'Out of energy. Wait a moment: the bars over your head refill.' : L ? (touch && (padsOn() && (pick.pads ? L.tap : L.slide) || L.swipe) || L.key) : T.rival === 'fights' ? 'Your rival fights back. Shrines repair themselves.' : 'Try anything. Shrines repair themselves.', head = L ? `${T.step + 1} of ${lessons(T).length}: ${L.name}` : 'Free practice', note = L ? (T.done ? 'Done!' : `${T.count} of ${L.need}`) : '';
-  const now = head + text + note; if (now === said) return; said = now; $('ch').textContent = head; $('ct').textContent = text; $('cn').textContent = note; $('coach').classList.toggle('done', !!T.done); $('skip').hidden = !L || !!L.real; $('swap').hidden = T.first; }
-$('skip').onclick = () => { $('skip').blur(); if (tally) tally.skipped++; T.step++; T.count = T.done = T.t = 0; T.seen.clear(); coach(); };
+function coach() { const L = lesson(T), more = !L && T.course === 'basic', text = T.tip && !T.done ? T.tipText : L ? (touch && (padsOn() && (pick.pads ? L.tap : L.slide) || L.swipe) || (L.key.call ? L.key(g.p[0].clan) : L.key)) : T.rival === 'fights' ? 'Your rival fights back. Shrines repair themselves.'  : more ? 'Practise freely here, or go on to the advanced lessons.' : 'Try anything. Shrines repair themselves.', head = L ? `${T.step + 1} of ${lessons(T).length}: ${L.name}`  : { basic: 'Basics done', advanced: 'Advanced done', free: 'Free practice' }[T.course], note = L ? (T.done ? 'Done!' : `${T.count} of ${L.need}`) : '';
+  const now = head + text + note; if (now === said) return; said = now; $('ch').textContent = head; $('ct').textContent = text; $('cn').textContent = note; $('coach').classList.toggle('done', !!T.done); $('skip').textContent = more ? 'Advanced' : 'Skip'; $('skip').hidden = !more && (!L || !!L.real); $('swap').hidden = T.first; }
+$('skip').onclick = () => { $('skip').blur(); if (!lesson(T)) { T.course = 'advanced'; toStep(T, 0); } else { if (tally) tally.skipped++; toStep(T, T.step + 1); } coach(); };
 $('swap').onclick = () => { $('swap').blur(); togglePause(); };
 /* what the pause page adds in training: both fighters, the lesson, and for free practice how the rival behaves */
-let at = 0; // the lesson in the picker; free practice keeps it
-const trainRows = () => { if (lesson(T)) at = T.step; return [['You', 'a', heroes(), pick.a], ['Rival', 'b', heroes(), pick.b], ['Lesson', 'step', [[at, `${at + 1} of ${LESSONS.length}: ${LESSONS[at].name}`], [LESSONS.length, 'Free practice']], T.step],
-  ...lesson(T) ? [] : [['Rival does', 'rival', Object.entries(RIVALS), T.rival], ['Energy', 'energy', [[1, 'Endless'], [0, 'Normal']], +T.energy], ['Ultimate', 'ult', [[1, 'Always ready'], [0, 'Normal']], +T.ult]]]; };
-const arrows = () => { const b = document.querySelector('#msgRows [data-set=step]'), arrow = (v, sign, name) => `<button data-set="turn" data-v="${v}" aria-label="${name}" ${LESSONS[at + v] ? '' : 'disabled'}>${sign}</button>`; b.insertAdjacentHTML('beforebegin', arrow(-1, '&lt;', 'Lesson before')); b.insertAdjacentHTML('afterend', arrow(1, '&gt;', 'Next lesson')); };
-function trainSet(k, v) { if (k === 'turn') { k = 'step'; v = at + +v; } if (k === 'rival') T.rival = v; else if (k === 'step') { if (tally) tally.skipped += Math.max(0, v - T.step); T.step = +v; T.seen.clear(); } else T[k] = v === '1'; T.count = T.done = T.t = 0; if (k === 'ult' && v === '0') g.p[0].ult = 0; }
+const trainRows = () => { const L = lesson(T); return [['You', 'a', heroes(), pick.a], ['Rival', 'b', heroes(), pick.b], ['Training', 'course', [['basic', 'Basic'], ['advanced', 'Advanced'], ['free', 'Free practice']], L ? T.course : 'free'],
+  ...L ? [['Lesson', 'step', [[T.step, `${T.step + 1} of ${lessons(T).length}: ${L.name}`]], T.step]] : [['Rival does', 'rival', Object.entries(RIVALS), T.rival], ['Energy', 'energy', [[1, 'Endless'], [0, 'Normal']], +T.energy], ['Ultimate', 'ult', [[1, 'Always ready'], [0, 'Normal']], +T.ult]]]; };
+const arrows = () => { const b = document.querySelector('#msgRows [data-set=step]'), arrow = (v, sign, name) => `<button data-set="turn" data-v="${v}" aria-label="${name}" ${lessons(T)[T.step + v] ? '' : 'disabled'}>${sign}</button>`; if (!b) return; b.insertAdjacentHTML('beforebegin', arrow(-1, '&lt;', 'Lesson before')); b.insertAdjacentHTML('afterend', arrow(1, '&gt;', 'Next lesson')); };
+function trainSet(k, v) { if (k === 'course') { if (lesson(T) ? v !== T.course : v !== 'free') { T.course = v; toStep(T, 0); } return; }
+  if (k === 'turn') { k = 'step'; v = T.step + +v; } if (k === 'step') { if (tally) tally.skipped += Math.max(0, v - T.step); return toStep(T, +v); }
+  T[k] = k === 'rival' ? v : v === '1'; T.count = T.done = T.t = 0; if (k === 'ult' && v === '0') g.p[0].ult = 0; }

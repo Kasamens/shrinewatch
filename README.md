@@ -18,7 +18,7 @@ A browser game: open `index.html` through any web server. Plain JavaScript on a 
 - `supers.js`: how the six combination ultimates look; `clan-supers.js`: the four clan-only ones
 - `pack-super.py`, `pack-own.py`, `pack-meteor.py`: cut and recolour `assets/super.png`, `own.png` and `meteor.png` from the packs below (`python3 pack-meteor.py <game folder> <output folder>`)
 - `main.js`: starts the game and keeps it running
-- `training.js`: the lessons and the training rival
+- `training.js`: the Basic and Advanced lessons (`COURSES`), the first fight and the training rival. Each lesson has a fixed `id` for the match stats; give a new one the next free number, in the relay first
 - `art.js`, `fx.js`, `sprites.js`: cut and place the sprite packs, effects, sound
 - `website.sh`: builds the public website version (own fonts, icon, home-screen mode)
 - `balance.js`: `node balance.js` plays the clans against each other

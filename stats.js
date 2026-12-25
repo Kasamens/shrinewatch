@@ -39,14 +39,14 @@ function statsUlts(G, r) { const ev = G.ev, x = tally.x, mine = new Set(), take 
 /* how smoothly the fight is drawn: pictures per second, and seconds with fewer than 50. Gaps of a second and more are a covered or closed page */
 function statsDrawn(at) { const d = tally?.draw; if (!d) return; const gap = at - d.last; d.last = at; if (state !== 'fight' || gap <= 0 || gap >= 1000) return;
   d.time += gap; d.n++; d.secTime += gap; d.secN++; if (d.secTime >= 1000) { d.secs++; if (d.secN * 1000 / d.secTime < 50) d.slow++; d.secTime = d.secN = 0; } }
-/* lesson: in the first fight its step, 0 to 3. In training 9 means all lessons done, as it did when there were nine; the tenth lesson is sent as 10.
+/* lesson: in the first fight its step, 0 to 3. In training the lesson's id, or DONE (both in training.js).
    end: finished, quit (main menu), left (page closed or hidden; may still be finished later), lost (connection) */
 function statsEnd(end, win = null) { const t = tally; if (!t) return; if (end !== 'left') tally = null; const secs = Math.min(3600, Math.round(t.frames / 60)); if (secs < 3) return;
   const on = t.mode === 'online', two = t.mode === 'two', trips = on ? [...(net?.link.rtt || [])].sort((a, b) => a - b) : [], own = touch ? two ? 2 : pick.pads : 3, d = t.draw, seen = d.secs >= 3;
   const sides = [0, 1].map(i => ({ clan: t.clans[i], human: i === t.me || on || two ? 1 : 0, pads: i === t.me || two ? own : null, fps: i === t.me && seen ? Math.min(250, Math.round(d.n * 1000 / d.time)) : null, slow: i === t.me && seen ? Math.round(1000 * d.slow / d.secs) : null, n: COUNTED.map(k => t.n[i][k]), x: MORE.map(k => Math.round(t.x[i][k])) }));
   if (t.me && (win === 0 || win === 1)) win = 1 - win; // both players report an online match the same way round
   const won = i => t.rounds.filter(r => r[0] === i || r[0] === 2).length;
-  const m = { id: t.id, ver: gameVersion().toString(36), mode: t.mode, end, secs, rounds: Math.min(9, round), win, level: t.mode === 'cpu' ? pick.level : null, step: t.mode === 'arcade' && ladder ? Math.max(0, ladder.at) : null, lesson: t.mode === 'train' && T ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 9][T.step] : t.mode === 'first' && T ? T.step : null, skipped: t.mode === 'train' ? Math.min(200, t.skipped) : null,
+  const m = { id: t.id, ver: gameVersion().toString(36), mode: t.mode, end, secs, rounds: Math.min(9, round), win, level: t.mode === 'cpu' ? pick.level : null, step: t.mode === 'arcade' && ladder ? Math.max(0, ladder.at) : null, lesson: t.mode === 'train' && T ? lesson(T)?.id ?? DONE[T.course] : t.mode === 'first' && T ? T.step : null, skipped: t.mode === 'train' ? Math.min(200, t.skipped) : null,
     via: on ? t.via || 'direct' : null, trip: trips.length ? Math.min(5000, Math.round(trips[trips.length >> 1])) : null, wait: on ? Math.round(1000 * t.waits / (t.frames + t.waits)) : null, run: Math.min(99, t.run), r: t.rounds, at: [won(0), won(1), ...t.now.lost], sides };
   try { navigator.sendBeacon(statsURL, JSON.stringify(m)); } catch { } }
 addEventListener('pagehide', () => statsEnd('left')); document.addEventListener('visibilitychange', () => { if (document.hidden) statsEnd('left'); });

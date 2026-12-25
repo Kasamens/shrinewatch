@@ -16,7 +16,7 @@ const MAX_PER_MINUTE = 60, MAX_PER_DAY = 5000, MAX_READ = 2e6;
 export function clean(x) {
   const one = (v, list) => list.includes(v), int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, maybe = (v, lo, hi) => v === null || v === undefined ? null : int(v, lo, hi) ? v : NaN;
   if (!x || typeof x !== 'object' || !/^[0-9a-z]{16}$/.test(x.id) || !/^[0-9a-z]{1,12}$/.test(x.ver) || !one(x.mode, MODES) || !one(x.end, ENDS) || !int(x.secs, 3, 3600) || !int(x.rounds, 1, 9) || !Array.isArray(x.sides) || x.sides.length !== 2) return null;
-  const m = { id: x.id, ver: x.ver, mode: x.mode, end: x.end, secs: x.secs, rounds: x.rounds, win: maybe(x.win, 0, 2), level: maybe(x.level, 0, 3), step: maybe(x.step, 0, 3), lesson: maybe(x.lesson, 0, 10), skipped: maybe(x.skipped, 0, 200),
+  const m = { id: x.id, ver: x.ver, mode: x.mode, end: x.end, secs: x.secs, rounds: x.rounds, win: maybe(x.win, 0, 2), level: maybe(x.level, 0, 3), step: maybe(x.step, 0, 3), lesson: maybe(x.lesson, 0, 16), skipped: maybe(x.skipped, 0, 200),
     via: x.via === undefined || x.via === null ? null : one(x.via, VIA) ? x.via : NaN, trip: maybe(x.trip, 0, 5000), wait: maybe(x.wait, 0, 1000), sides: [] };
   m.run = maybe(x.run, 0, 99); m.at = m.r = null; const more = x.r !== undefined;
   if (more) { if (m.run === null || !Array.isArray(x.r) || x.r.length > 5 || !Array.isArray(x.at) || x.at.length !== 4 || x.at.some(v => !int(v, 0, 3))) return null; m.at = x.at; m.r = [];

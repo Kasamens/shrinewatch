@@ -2,7 +2,7 @@
 /* ---------- match flow ---------- */
 function startRound() { if (net?.on && !demo()) netRound(); else g = newRound(pick.a, ladder && !demo() ? ladder.list[ladder.at] : pick.b, (round * 3 + (ladder ? ladder.at : 0)) % 8, round > 1 && !T && !demo() ? g : null);
   brains = [newBrain(2), newBrain(demo() ? 2 : T?.first ? 0 : ladder ? ladder.at : pick.level)];
-  view = [0, 1].map(() => ({ an: 'idle', t: 0, act: null, block: 0, white: 0, empty: 0, lack: 0, lackAt: 0 })); fx = []; drop = [0, 0, 0]; freeze = slow = late = 0; cut = null; if (T && !demo()) T = Object.assign(newTraining(), { first: T.first, step: T.step, rival: T.rival, energy: T.energy, ult: T.ult }); phase = demo() || T ? 'play' : 'intro'; phaseT = 0; shake = 0; clearInput(); }
+  view = [0, 1].map(() => ({ an: 'idle', t: 0, act: null, block: 0, white: 0, empty: 0, lack: 0, lackAt: 0 })); fx = []; drop = [0, 0, 0]; freeze = slow = late = 0; cut = null; if (T && !demo()) T = Object.assign(newTraining(T.course), { first: T.first, step: T.step, rival: T.rival, energy: T.energy, ult: T.ult }); phase = demo() || T ? 'play' : 'intro'; phaseT = 0; shake = 0; clearInput(); }
 function startMatch() { wins = [0, 0]; round = 1; arena = net?.on ? AK[net.arena] : ladder ? AK[ladder.at % 3] : AK[pick.arena]; paintArena(); show('fight'); startRound(); statsStart(); }
 function endRound() { if (g.over < 2) wins[g.over]++; else { wins[0]++; wins[1]++; } phase = 'done'; phaseT = 0; if (!demo()) play('win', .5); }
 const matchOver = () => Math.max(...wins) >= RULES.roundsToWin;
@@ -39,7 +39,7 @@ function update() {
   else if (phase === 'play') {
     settle(); const tr = T && !demo(); if (tr) trainBefore(T, g);
     if (net?.on && !demo()) { if (!netStep()) { phaseT--; return; } } else step(g, [0, 1].map(i => isHuman(i) ? human(i) : tr ? trainRival(T, g, brains[1]) : think(brains[i], g, i))); g.ev.forEach(react); if (!net?.on) statsStep(g);
-    if (tr) { if (trainAfter(T, g)) play('heal', .7); coach(); }
+    if (tr) { if (trainAfter(T, g)) play('heal', .7); if (T.cue) { add({ t: 't', x: X(RULES.playerX[0]) + 40, y: LY[g.p[0].lane] + 66, text: T.cue, col: '#ff8a5a', size: 30, vy: -.3, l: 90 }); T.cue = ''; } coach(); }
     if (tick % 4 === 0) for (const s of g.shots) if (s.kind === 'combo') { for (let n = 0; n < (calm ? 1 : 3); n++) add({ t: 'd', x: X(s.x) - Math.sign(s.v) * rand(20, 110), y: LY[s.lane] - rand(0, 180), vx: -Math.sign(s.v) * rand(0, 2), vy: s.el === 'fire' ? -2 : s.el === 'air' ? -.6 : 1.4, s: rand(4, 11) | 0, col: (s.el === 'fire' || s.el === 'water') && ['fire', 'water'].includes(mateOf(g, s)?.el) ? ['#f29384', '#93c8f4', '#f4f9fd'][n] : EC[s.el][n], l: 26 }); } else add({ t: 'd', x: X(s.x) - Math.sign(s.v) * 24, y: LY[s.lane] - 60 + rand(-8, 8), vx: 0, vy: s.el === 'earth' ? 1 : -.4, s: s.prime ? 11 : s.kind === 'shot' ? 5 : 8, col: s.prime && tick % 8 ? '#fff3d0' : EC[s.el][tick % 8 ? 0 : 2], l: s.prime ? 24 : 14 });
     lend();
     if (tick % 10 === 0) for (const i of [0, 1]) g.s[i].forEach((s, l) => { if (s.burn > 0 && s.hp > 0) add({ t: 'd', x: X(RULES.shrineX[i]) + rand(-28, 28), y: LY[l] - rand(30, 90), vx: 0, vy: -1.6, s: 8, col: EC.fire[Math.random() < .5 ? 0 : 2], l: 24 }); });
