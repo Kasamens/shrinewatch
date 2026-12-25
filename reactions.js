@@ -13,13 +13,20 @@ function react(e) {
   if (e.k === 'charged') { hum('charged', .4); spark(px(e.i) + dir * 30, y(P.lane), EC[e.el][2], 14); }
   if (e.k === 'counter') { const x = X(e.x), yy = y(e.lane); impact(e.lost, x, yy, e.perfect ? 3 : 2.3, !e.i);
     if (e.perfect) { hum('reflect', .7); freeze = Math.max(freeze, 4); quake(5); spark(x, yy, '#fff', 12, 8); floatText(x + dir * 40, yy - 46, 'Perfect counter!', '#ffd25a', 30); } else { hum('clash', .4, 1.2); floatText(x, yy - 40, `${NAME(e.el)} beats ${NAME(e.lost)}`, EC[e.el][2], 22); } }
-  if (e.k === 'clash') { const x = X(e.x); hum('clash', .5, .85); impact(e.el, x - 14, y(e.lane), 2.3); impact(e.el2 || e.el, x + 14, y(e.lane), 2.3, true); spark(x, y(e.lane), '#fff', 7); floatText(x, y(e.lane) - 40, e.win ? (e.win === 'charged' ? 'Charge breaks through!' : 'Ultimate breaks through!') : 'Cancelled', e.win ? '#ffd25a' : '#fff3d0', 22); }
+  if (e.k === 'clash') { const x = X(e.x); hum('clash', .5, .85); impact(e.el, x - 14, y(e.lane), 2.3); impact(e.el2 || e.el, x + 14, y(e.lane), 2.3, true); spark(x, y(e.lane), '#fff', 7); floatText(x, y(e.lane) - 40, e.win ? (e.win === 'charged' ? 'Charge breaks through!' : e.win === 'half' ? `${NAME(e.el)} beats ${NAME(e.el2)}` : e.win === 'combo' ? 'Swallowed!' : 'Ultimate breaks through!') : 'Cancelled', e.win ? '#ffd25a' : '#fff3d0', 22); }
   if (e.k === 'heal') { const x = sx(e.i); hum('heal', .3); for (let i = 0; i < 5; i++) add({ t: 'd', x: x + rand(-36, 36), y: LY[e.lane] - rand(10, 100), vx: 0, vy: -1.4, s: 6, col: EC.water[2], l: 30 }); }
-  if (e.k === 'ult') { act(e.i, 'ult', 60); buf[e.i].ult = 0; hum('ult', .9); if (!demo()) cut = { i: e.i, el: e.el, t: 0 }; }
+  if (e.k === 'mix') { v.act = null; hum('charged', .5, .7); buf[e.i].ult = 0; }
+  if (e.k === 'pick') { hum('charged', .5, 1.2); spark(px(e.i), y(P.lane), EC[e.el][2], 10); }
+  if (e.k === 'ult') { act(e.i, 'ult', 60); hum('ult', .9); if (!demo()) cut = { ...e, t: 0 }; }
   if (e.k === 'quake') { hum('quake', .9); quake(18); for (const l of liveLanes(g)) for (const o of [-20, 70]) anim('earth_spike', sx(1 - e.i) + dir * -o, LY[l] - BASE.earth_spike * 2.6, 2.6, 0, 8, 4, !!e.i); }
+  if (e.k === 'launch' && e.key !== 'earth+earth') { for (const el of new Set(e.key.split('+'))) { hum('shoot_' + el, .8, .7); spark(px(e.i) + dir * 60, y(P.lane), EC[el][2], 16, 9); } if (e.key === 'fire+fire') { hum('quake', .5, 1.8); hum('charged', .7, 1.6); shiftFlash = Math.max(shiftFlash, .4); } if (e.key === 'water+water') hum('reflect', .6, .6); quake(12); }
+  if (e.k === 'slide') { hum('shoot_air', .6, .6); spark(X(e.x), y(e.lane), EC.air[2], 14, 8); }
+  if (e.k === 'half') { const x = X(e.x), yy = y(e.lane) - 20; hum('reflect', .8, e.left ? 1 : 1.3); freeze = Math.max(freeze, 7); quake(9); impact(e.lost, x, yy, 4.5, !e.i); spark(x, yy, EC[e.lost][2], 22, 11); spark(x, yy, '#fff', 10, 8);
+    floatText(x, yy - 70, e.left ? `${NAME(e.lost)} destroyed!` : 'Fully countered!', e.left ? EC[e.el][2] : '#ffd25a', e.left ? 30 : 38); if (e.left) floatText(x, yy - 40, `${NAME(e.left)} still flies: use ${NAME(answerTo(e.left))}`, '#fff3d0', 22); }
   if (e.k === 'hit') { v.white = 1; v.act = null; hum('hit', .7); freeze = Math.max(freeze, e.heavy ? 8 : 4); quake(e.heavy ? 10 : 5); floatText(px(e.i), y(e.lane) - 74, e.combo > 1 ? `${e.combo} hit combo!` : e.why === 'crush' ? 'Guard broken!' : 'Punished!', e.i && isHuman(0) ? '#ffd25a' : '#ff8a5a', 32); impact(e.el, px(e.i) + dir * 50, y(e.lane), e.heavy ? 4 : 3, !e.i); spark(px(e.i), y(e.lane), EC[e.el][2], 8); }
   if (e.k === 'shrine') { const x = sx(e.i), big = e.dmg > 11, yy = LY[e.lane] - 82; hum('shrine', big ? .8 : .5, e.rate > 1 ? .8 : e.rate < 1 ? 1.3 : 1); quake(2 + e.dmg * .35); if (big) freeze = Math.max(freeze, 4);
-    impact(e.el, x + dir * 22, yy, 2.2 + e.dmg * .06, !e.i); for (let i = 0; i < 2 + e.dmg / 5; i++) chunk(x, yy, g.s[e.i][e.lane].el);
+    if (e.combo && g.ev.find(q => q.k === 'shrine' && q.combo && q.i === e.i && q.lane === e.lane) === e) { burstOn(e.combo, x, LY[e.lane], dir); quake(16); }
+    if (!e.combo) impact(e.el, x + dir * 22, yy, 2.2 + e.dmg * .06, !e.i); for (let i = 0; i < 2 + e.dmg / 5; i++) chunk(x, yy, g.s[e.i][e.lane].el);
     if (T && !demo()) floatText(x + dir * 40, yy - 30, `${Math.round(e.dmg)} damage`, '#fff3d0', 22);
     if (e.rate !== 1) floatText(x + dir * 40, yy - 56, e.rate > 1 ? 'Weak spot!' : 'Resisted', e.rate > 1 ? '#ffd25a' : '#c9c4d4', e.rate > 1 ? 26 : 22); }
   if (e.k === 'fall') { const x = sx(e.i), yy = LY[e.lane] - 70; hum('fall', 1); quake(20); freeze = 14; anim('explosion', x, yy, 4.5, 0, 6, 5); for (let i = 0; i < 14; i++) { chunk(x + rand(-30, 30), yy, g.s[e.i][e.lane].el, 13); chunk(x + rand(-60, 100) * dir, LY[e.lane], null, 9); } floatText(x + dir * 100, LY[e.lane] - 110, 'Shrine broken', '#ff8a5a', 32); }
@@ -29,7 +36,7 @@ function react(e) {
 /* ---------- fighter animation ---------- */
 const HOLD = { fire: [2, 7], water: [3, 9], air: [1, 4], earth: [3, 9] };
 /* guard goes up when a shot this fighter can block is about to land */
-const bracing = (p, i) => phase === 'play' && !p.wind && !p.rec && !p.quake && p.energy >= RULES.blockCost * CLANS[p.clan].block && g.shots.some(s => { const t = (RULES.playerX[i] - s.x) / s.v; return s.o !== i && !s.hit && s.lane === p.lane && s.kind === 'shot' && t > 0 && t < 30; });
+const bracing = (p, i) => phase === 'play' && !p.wind && !p.rec && !p.mix && !p.quake && p.energy >= RULES.blockCost * CLANS[p.clan].block && g.shots.some(s => { const t = (RULES.playerX[i] - s.x) / s.v; return s.o !== i && !s.hit && s.lane === p.lane && s.kind === 'shot' && t > 0 && t < 30; });
 /* choose each fighter's animation and frame */
 function pose() { g.p.forEach((p, i) => { const v = view[i]; v.white = Math.max(0, v.white - .1); v.t++;
   const set = (an, n) => { if (v.an !== an) { v.an = an; v.t = 0; } v.n = n(SPR[p.clan][an].length); };
@@ -40,6 +47,7 @@ function pose() { g.p.forEach((p, i) => { const v = view[i]; v.white = Math.max(
     const N = SPR[p.clan].guard.length, [a, b] = HOLD[p.clan]; v.act = null; if (v.an !== 'guard') { v.an = 'guard'; v.t = 0; }
     v.n = v.block > 12 ? a + (tick >> 2) % (b - a + 1) : v.block > 0 ? Math.min(N - 1, b + (12 - v.block) / 12 * (N - b)) : Math.min(a, v.t / 3 * a / 2); if (v.block > 0) v.block--; }
   else if (v.act) { const a = v.act; if (v.an !== a.an) v.an = a.an; const k = a.from + (1 - a.from) * v.t / a.len, N = SPR[p.clan][a.an].length; v.n = k * N; if (k >= 1) v.act = null; }
+  else if (p.mix) set('throw', N => N * (.14 + .1 * Math.sin(tick / 9)));
   else if (p.wind) set('throw', N => Math.min(1, p.wt / THROW[p.wind].start) * N * .28);
   else if (phase === 'play' && p.rec > 0 && !p.quake) set('idle', () => 0);
   else set('idle', N => (v.t / 7) % N); }); }

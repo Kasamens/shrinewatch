@@ -1,10 +1,11 @@
 /* Draws one frame of the fight: arena, shrines, fighters, shots, effects. */
 /* ---------- drawing ---------- */
-let bg, bgFor;
+let bg, bgFor, mood = 0;
 function paintArena() { if (imagesLeft) return; bg = document.createElement('canvas'); bg.width = Math.min(1800, cv.width || W); bg.height = Math.round(bg.width * H / W); const b = bg.getContext('2d'); b.scale(bg.width / W, bg.height / H); bgFor = W + 'x' + H; backdrop(b, W, H, arena); }
 function render() {
   if (!g || imagesLeft) return; if (!bg) paintArena(); const S = cv.width / W;
   c.setTransform(S, 0, 0, S, 0, 0); c.globalAlpha = 1; c.drawImage(bg, 0, 0, W, H);
+  mood += ((g.shots.some(s => s.kind === 'combo') || g.p.some(p => p.mix) ? .42 : 0) - mood) * .08; if (mood > .01) { c.globalAlpha = mood; c.fillStyle = INK; c.fillRect(0, 0, W, H); c.globalAlpha = 1; } // the arena darkens for an ultimate
   c.save(); if (shake && !calm) c.translate(rand(-shake, shake) | 0, rand(-shake, shake) * .7 | 0);
   const fallY = l => LY[l] + drop[l] ** 2 * 620;
   for (let l = 0; l < 3; l++) if (drop[l] < 1) { ledge(c, fallY(l), false, W, edge); ledge(c, fallY(l), true, W, edge); }
@@ -17,10 +18,11 @@ function render() {
     frame(c, p.clan, v.an, v.n || 0, x - (i ? -1 : 1) * 16 * (v.block / 30) ** 2 + (p.stun && !calm ? Math.sin(tick * 1.9) * 2 : 0), y + 2, 3, !!i, v.white > .4);
     if (p.wind) { const T = THROW[p.wind], z = .5 + Math.min(1, p.wt / T.start) * 1.2 + Math.min(1, p.charge / RULES.chargeTime) * 1.5; // the tell: which element, and how big
       frame(c, 'magic', BOLT[p.wind], (tick / 4 | 0) % 5, x + (i ? -46 : 46), y - 60, z, !!i); icon(c, p.wind, x, y - 158, 36); if (p.charge >= RULES.chargeTime && tick % 8 < 4) { c.fillStyle = '#fff'; c.fillRect(x - 22, y - 180, 44, 3); c.fillRect(x - 22, y - 139, 44, 3); } }
+    if (p.mix) mixing(c, p, i, x, y, tick);
     if (!demo() && phase === 'play') orbs(p, v, x, y - 126); });
   for (const s of g.shots) shot(c, s, X(s.x), LY[s.lane] - 60, LY[s.lane] + 4, tick);
   drawFx(c); c.restore();
-  if (!demo()) { hud(); banner(); if (cut) cutIn(); if (net) netNote(); }
+  if (!demo()) { hud(); if (state === 'fight') banner(); if (cut) cutIn(); if (net) netNote(); }
 }
 /* energy: three pips above the head, one per throw */
 function orbs(p, v, x, y) { if (v.empty > 0) v.empty--; for (let n = 0; n < RULES.energy; n++) { const k = Math.max(0, Math.min(1, p.energy - n)), q = x + (n - 1) * 20 - 8; c.fillStyle = v.empty > 0 && v.empty % 8 > 3 ? '#ff5a3a' : INK; c.fillRect(q - 2, y - 2, 18, 12); c.fillStyle = '#4b4459'; c.fillRect(q, y, 14, 8); c.fillStyle = k === 1 ? '#ffe28a' : '#a58a4a'; c.fillRect(q, y, Math.round(14 * k), 8); } }

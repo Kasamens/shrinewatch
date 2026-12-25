@@ -2,7 +2,7 @@
 let joinCode = (location.search.match(/[?&]play=(\d{6})\b/) || [])[1] || '', typed = '';
 const online = !!document.querySelector('meta[name=online]'), okEl = e => ELEMENTS.includes(e);
 /* net: link, host, side (0 host, 1 guest), on (a match runs), lock (the Rollback of rollback.js), els, arena */
-function netRound() { net.lock.begin(newRound(net.els[0], net.els[1], (round * 3 + net.match) % 8)); net.sums = {}; net.wait = 0; netView(); }
+function netRound() { net.lock.begin(newRound(net.els[0], net.els[1], (round * 3 + net.match) % 8, round > 1 ? net.lock.safe.g : null)); net.sums = {}; net.wait = 0; netView(); }
 /* the game as I see it. A round is only over when that is certain */
 function netView() { const L = net.lock; g = seenFrom({ ...L.now.g, ev: L.ev, over: L.over ? L.now.g.over : null }, net.side); }
 const netInput = () => { const r = { throw: thrown[0], hold: held[0], up: buf[0].up > 0, down: buf[0].down > 0, ult: buf[0].ult > 0 }; thrown[0] = null; buf[0] = {}; return packInput(r); };
@@ -36,9 +36,7 @@ function netTry() { if (!net.host || net.on || !net.meReady || !net.theirs?.read
   n.link.send(d); netStart(d); }, 900); }
 function netStart(d) { net.match = d.match; net.els = [d.a, d.b]; net.arena = d.arena; net.on = true; net.statsId = statsOn() && /^[0-9a-z]{16}$/.test(d.id) ? d.id : null; net.meReady = false; net.theirs = null; net.friendPaused = false; const n = net, m = d.match;
   net.lock = new Rollback(d.delay, net.side, x => n.link.send({ ...x, n: m })); net.lock.sure = statsStep; startMatch(); if (tally) tally.via = net.link.conn?.relay; for (const x of net.early || []) if (x.n === m) net.lock.get(x); net.early = []; }
-function netOver() { net.on = false; $('mp').textContent += net.theirs?.ready ? ' Your friend wants a rematch.' : ''; $('again').textContent = 'Rematch'; netFighters(); }
-function netFighters() { const on = !!net && state === 'over' && !!net.link.conn; $('netOpts').hidden = !on; if (on) $('netOpts').innerHTML = ELEMENTS.map(e => `<button data-hero="${e}" aria-pressed="${pick.a === e}">${CLANS[e].hero}</button>`).join(''); }
-$('netOpts').onclick = e => { const h = e.target.dataset.hero; if (!h || !net) return; pick.a = h; save(); play('ui'); netFighters(); if (net.meReady) netHello(true); };
+function netOver() { net.on = false; $('mp').textContent += net.theirs?.ready ? ' Your friend wants a rematch.' : ''; $('again').textContent = 'Rematch'; menuRows(); }
 function netAgain() { if (!net.link.conn?.open) { const { code, host } = net.link; show('online'); return netOpen(code, host); } $('mp').textContent = 'Waiting for your friend...'; netHello(true); }
 function netEnd(t, p) { if (!net) return; const n = net; if (state === 'online') { netLeave(); netShow('choose', t + '. ' + p); return; } statsEnd(t === 'Your friend left' ? 'left' : 'lost'); n.on = false; n.link.end(); n.link.conn = null; cut = null; if (state === 'over') $('mp').textContent = p; else { $('mt').textContent = t; $('mp').textContent = p; } $('again').textContent = n.host ? 'Invite again' : 'Join again'; show('over'); }
 function netLeave() { if (!net) return; const n = net; net = null; n.halt(); clearTimeout(n.soon); n.link.end(); }
@@ -51,7 +49,7 @@ $('keypad').onclick = e => { const n = e.target.dataset.n; if (n) digit(n); };
 addEventListener('keydown', e => { if (state !== 'online' || $('onChoose').hidden || e.ctrlKey || e.metaKey) return; if (/^\d$/.test(e.key)) digit(e.key); else if (e.key === 'Backspace') digit('x'); });
 addEventListener('paste', e => { if (state !== 'online' || $('onChoose').hidden) return; const m = (e.clipboardData?.getData('text') || '').replace(/\s/g, '').match(/\d{6}/); if (m) { typed = m[0]; netShow('choose'); } });
 $('invite').onclick = () => netOpen(newCode(), true); $('join').onclick = () => { if (typed.length === 6) netOpen(typed, false); };
-$('onBack').onclick = () => { netLeave(); joinCode = ''; menuSelect(); show('select'); };
+$('onBack').onclick = () => { netLeave(); joinCode = ''; show('select'); };
 $('share').onclick = async () => { const url = netURL(); if (navigator.share && touch) { try { await navigator.share({ title: 'Shrinewatch', text: 'Fight me in Shrinewatch!', url }); } catch { } return; } try { await navigator.clipboard.writeText(url); $('share').textContent = 'Link copied'; } catch { $('onNote').textContent = url; } setTimeout(() => { $('share').textContent = shareText; }, 2500); };
 const shareText = $('share').textContent = touch && navigator.share ? 'Send the link' : 'Copy the link';
 if (online) document.querySelector('[data-mode=online]').hidden = false;

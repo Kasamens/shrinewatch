@@ -3,7 +3,7 @@ const INK = '#17141f', EC = { // element colours for text, bars and sparks: main
   fire: ['#ff7a2e', '#a83218', '#ffd27a'], water: ['#4fb0ff', '#1f58a8', '#c4ecff'], air: ['#7fe3b4', '#23795c', '#e0fff0'], earth: ['#d9a05a', '#754a26', '#f6dcae'] };
 const ARENAS = { dusk: ['Dusk', '#ff9a6e', 0.62], day: ['Day', '#fff3dc', 0.12], night: ['Night', '#6479c4', 0.82] };
 const IMG = {}; let imagesLeft = 0; const onArt = [];
-for (const n of [...ELEMENTS, 'magic', 'crystals', 'stone', 'temple1', 'temple2', 'temple3', 'temple4']) { imagesLeft++; const im = IMG[n] = new Image(); im.onload = () => { if (!--imagesLeft) onArt.forEach(f => f()); }; im.src = `assets/${n}.png`; }
+for (const n of [...ELEMENTS, 'magic', 'super', 'meteor', 'own', 'crystals', 'stone', 'temple1', 'temple2', 'temple3', 'temple4']) { imagesLeft++; const im = IMG[n] = new Image(); im.onload = () => { if (!--imagesLeft) onArt.forEach(f => f()); }; im.src = `assets/${n}.png`; }
 
 function frame(c, sheet, anim, n, x, y, scale, flip, white) { // x, y = feet for fighters, centre for magic
   const f = SPR[sheet][anim][Math.max(0, Math.min(SPR[sheet][anim].length - 1, n | 0))]; if (!f || !f[2]) return;
@@ -19,9 +19,8 @@ const BASE = {}; for (const k of ['water_geyser', 'tornado', 'earth_spike']) BAS
 const BOLT = { fire: 'fire_ball', water: 'water', air: 'wind', earth: 'rocks' };
 function shot(c, s, x, y, ground, tick) {
   const flip = s.v < 0;
-  if (s.kind === 'wave') return frame(c, 'magic', 'water_geyser', 4 + (tick >> 2) % 5, x, ground - BASE.water_geyser * 2.6, 2.6, flip);
-  if (s.kind === 'tempest') return frame(c, 'magic', 'tornado', 2 + (tick >> 2) % 5, x, ground - BASE.tornado * 2.6, 2.6, flip);
-  const z = s.kind === 'meteor' ? 5.5 : s.kind === 'charged' ? 3.4 : 2.3;
+  if (s.kind === 'combo') return combo(c, s, x, ground, tick);
+  const z = s.kind === 'charged' ? 3.4 : 2.3;
   frame(c, 'magic', BOLT[s.el], (tick / 4 | 0) % 5, x, y, z * (s.perfect ? 1.25 : 1), flip); }
 
 function crystal(c, el, x, y, t, size) { const row = ELEMENTS.indexOf(el); c.save(); c.imageSmoothingEnabled = false; c.drawImage(IMG.crystals, (Math.floor(t) % 24) * 64, row * 64, 64, 64, Math.round(x - size / 2), Math.round(y - size / 2), size, size); c.restore(); }

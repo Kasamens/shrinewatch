@@ -8,9 +8,10 @@ const LESSONS = [
   { name: 'Punish', need: 2, rival: 'charges', on: e => e.k === 'hit' && e.i === 1 && e.why === 'punish', key: 'Your rival is slowly charging. Hit them with a quick Air throw before they let go.' },
   { name: 'Break a guard', need: 1, rival: 'blocks', on: e => e.k === 'hit' && e.i === 1 && e.why === 'crush', key: 'Your rival blocks everything. Hold a throw until it flashes, then let go.', swipe: 'Your rival blocks everything. Swipe, keep your finger down until it flashes, then let go.', tap: 'Your rival blocks everything. Hold a button until it flashes, then let go.' },
   { name: 'Feint', need: 2, rival: 'blocks', on: e => e.k === 'feint' && e.i === 0, key: 'Start a slow Earth throw, then press W or S before it flies.', swipe: 'Start a slow Earth throw, then swipe up or down before it flies.', tap: 'Tap Earth, then push the joystick before it flies.', slide: 'Swipe down for Earth, then push the joystick before it flies.' },
-  { name: 'Ultimate', need: 1, rival: 'stay', ult: true, on: e => e.k === 'ult' && e.i === 0, key: 'Your bar is full. Press Space.', swipe: 'Your bar is full. Draw a full circle with your finger, or double tap.', tap: 'Your bar is full. Draw a full circle in the middle of the screen, or double tap there.' },
+  { name: 'Ultimate', need: 2, rival: 'stay', ult: true, on: e => e.k === 'launch' && e.i === 0, key: 'Your bar is full. Press Space, then two elements. Each pair makes its own attack, and your own element twice is your clan ultimate.', swipe: 'Your bar is full. Draw a full circle or double tap, then swipe two elements.', tap: 'Your bar is full. Draw a full circle in the middle of the screen or double tap there, then tap two elements.', slide: 'Your bar is full. Draw a full circle on the right side or double tap there, then swipe two elements.' },
+  { name: 'Stop an ultimate', need: 1, rival: 'ults', on: e => e.k === 'half' && e.i === 0 && !e.left, key: 'Your rival joins two elements. Stay in the lane and throw both counters, one after the other. They light up.' },
 ];
-const RIVALS = { blocks: 'Blocks', throws: 'Throws', charges: 'Charges', fights: 'Fights back' };
+const RIVALS = { blocks: 'Blocks', throws: 'Throws', charges: 'Charges', ults: 'Ultimates', fights: 'Fights back' };
 const newTraining = () => ({ step: 0, count: 0, done: 0, seen: new Set(), t: 0, turn: 0, hurt: 0, rival: 'blocks', energy: true, ult: false });
 const lesson = T => LESSONS[T.step];
 
@@ -19,14 +20,16 @@ function trainRival(T, g, brain) {
   const L = lesson(T), mode = L ? L.rival : T.rival, p = g.p[1], me = g.p[0]; T.t++;
   if (mode === 'fights') return think(brain, g, 1);
   if (mode === 'stay') return p.lane === 1 || p.mv ? {} : p.lane < 1 ? { down: 1 } : { up: 1 };
+  if (p.mix) return p.mix.b || T.t % 24 ? {} : { throw: p.mix.a === p.clan && !lesson(T) && T.turn & 4 ? p.clan : p.mix.a ? ELEMENTS[(ELEMENTS.indexOf(p.mix.a) + 1 + (T.turn >> 2) % 3) % 4] : ELEMENTS[T.turn++ % 4] };
   if (p.wind) return mode === 'charges' ? { hold: p.wind } : {};
   if (p.lane !== me.lane && !me.mv && !p.mv && T.t % 20 === 0) return me.lane < p.lane ? { up: 1 } : { down: 1 };
   if (p.lane !== me.lane || p.mv || p.stun || p.rec || mode === 'blocks' || T.t < 100) return {};
-  T.t = 0; if (mode === 'charges') return { throw: 'earth', hold: 'earth' };
+  T.t = 0; if (mode === 'ults') return g.shots.length ? {} : { ult: 1 };
+  if (mode === 'charges') return { throw: 'earth', hold: 'earth' };
   return { throw: ELEMENTS[T.turn++ % 4] };
 }
 /* before a step: no clock, no shifting, and energy that suits the lesson */
-function trainBefore(T, g) { const L = lesson(T); g.train = true; g.t = RULES.roundTime; g.shift = RULES.shiftEvery; g.p[1].energy = RULES.energy; if (L || T.energy) g.p[0].energy = RULES.energy; if (L ? L.ult : T.ult) g.p[0].ult = 100; else if (L) g.p[0].ult = Math.min(g.p[0].ult, 90); }
+function trainBefore(T, g) { const L = lesson(T); g.train = true; g.t = RULES.roundTime; g.shift = RULES.shiftEvery; g.p[1].energy = RULES.energy; if ((L ? L.rival : T.rival) === 'ults') g.p[1].ult = 100; if (L || T.energy) g.p[0].energy = RULES.energy; if (L ? L.ult : T.ult) g.p[0].ult = 100; else if (L) g.p[0].ult = Math.min(g.p[0].ult, 90); }
 /* after a step: count progress; returns true when a lesson is finished */
 function trainAfter(T, g) {
   if (g.ev.some(e => e.k === 'shrine')) T.hurt = 100; else if (T.hurt > 0 && --T.hurt === 0) g.s.flat().forEach(s => { s.hp = s.max; s.burn = 0; });

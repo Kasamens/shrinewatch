@@ -5,11 +5,13 @@ if (typeof module !== 'undefined') Object.assign(globalThis, require('./data.js'
 /* Both sides always own the same three shrine elements, in mirrored order, so neither has the better set. */
 const layout = k => { const a = [0, 1, 2].map(l => ELEMENTS[(k + l * (k % 2 ? 1 : 3)) % 4]); return [a, [a[2], a[1], a[0]]]; };
 
-function newRound(c0, c1, start = 0) {
-  const player = clan => ({ clan, lane: 1, from: 1, mv: 0, mvT: 1, wind: null, wt: 0, charge: 0, rec: 0, energy: RULES.energy, want: null, wantT: 0, stun: 0, safe: 0, combo: 0, ult: 0, quake: 0 });
+/* last: the round before in the same match, whose ultimate bars carry over */
+function newRound(c0, c1, start = 0, last = null) {
+  const player = clan => ({ clan, lane: 1, from: 1, mv: 0, mvT: 1, wind: null, wt: 0, charge: 0, rec: 0, energy: RULES.energy, want: null, wantT: 0, stun: 0, safe: 0, combo: 0, ult: 0, quake: 0, mix: null });
   const els = layout(start);
+  const p = [player(c0), player(c1)]; if (last) p.forEach((q, i) => q.ult = last.p[i].ult * RULES.ultCarry);
   return { t: RULES.roundTime, shift: RULES.shiftEvery, k: start, dead: [0, 0, 0], shots: [], over: null, ev: [], id: 0,
-    p: [player(c0), player(c1)],
+    p,
     s: [c0, c1].map((c, i) => els[i].map(el => { const max = RULES.shrineHp * CLANS[c].hp; return { el, hp: max, max, burn: 0 }; })) };
 }
 
@@ -21,16 +23,16 @@ const versus = (el, shrine) => beats(el, shrine) ? RULES.weakShrine : el === shr
 const throwPow = (clan, el) => THROW[el].pow * (clan === el ? RULES.ownElement : 1);
 const weakest = (g, i) => g.s[i].filter(s => s.hp > 0).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
 
-function moveTo(g, i, lane, time) { const p = g.p[i]; p.from = p.lane; p.lane = lane; p.mv = p.mvT = time; p.wind = null; p.charge = 0; p.rec = 0; g.ev.push({ k: 'hop', i }); }
+function moveTo(g, i, lane, time) { const p = g.p[i]; p.from = p.lane; p.lane = lane; p.mv = p.mvT = time; p.wind = null; p.mix = null; p.charge = 0; p.rec = 0; g.ev.push({ k: 'hop', i }); }
 const gainEnergy = (g, i, n) => { g.p[i].energy = Math.min(RULES.energy, g.p[i].energy + n); };
-const open = p => !!p.wind || p.rec > 0 || p.stun > 0; // caught in the middle of something, so not guarding
+const open = p => !!p.wind || !!p.mix || p.rec > 0 || p.stun > 0; // caught in the middle of something, so not guarding
 const gainUlt = (g, i, n) => { g.p[i].ult = Math.min(100, g.p[i].ult + n); };
 
-function hurtShrine(g, i, lane, dmg, by, rate = 1) { // i = shrine owner
+function hurtShrine(g, i, lane, dmg, by, rate = 1, combo) { // i = shrine owner
   const s = g.s[i][lane];
   if (s.hp <= 0 || g.dead[lane]) return;
   s.hp -= dmg; gainUlt(g, 1 - i, dmg * RULES.ultDeal); gainUlt(g, i, dmg * RULES.ultTake);
-  if (by) g.ev.push({ k: 'shrine', i, lane, dmg, el: by, rate });
+  if (by) g.ev.push({ k: 'shrine', i, lane, dmg, el: by, rate, combo });
   if (g.train) s.hp = Math.max(1, s.hp); // nothing breaks in training
   if (s.hp > 0) return;
   s.hp = 0; g.dead[lane] = 1; g.ev.push({ k: 'fall', i, lane });
@@ -39,9 +41,25 @@ function hurtShrine(g, i, lane, dmg, by, rate = 1) { // i = shrine owner
     const l = liveLanes(g).sort((a, b) => Math.abs(a - lane) - Math.abs(b - lane))[0]; if (l !== undefined) moveTo(g, j, l, 24); });
 }
 
-function stagger(p, n) { p.stun = n; p.safe = n + RULES.safe; p.wind = null; p.charge = 0; p.rec = 0; p.want = null; }
+/* a fighter's own element twice: one attack without a second half, or a quake */
+function clanSuper(g, i) { const p = g.p[i], U = CLAN_SUPERS[p.clan], dir = i ? -1 : 1;
+  if (U.quake) { p.quake = U.quake; return; }
+  const l = p.lane, id = ++g.id; g.shots.push({ id, o: i, lane: l, from: l, slide: 0, x: RULES.playerX[i] + dir * 45, v: U.speed * dir, pow: U.pow, el: p.clan, kind: 'combo', clan: p.clan, chase: U.chase || 0, pair: id, hit: 0, won: 0 }); }
+/* the tornado slides one lane towards the rival, once */
+function chase(g, s) { if (s.slide > 0) s.slide--; const [a, b] = RULES.playerX, way = (s.o ? b - s.x : s.x - a) / (b - a); if (!s.chase || s.hit || way < s.chase) return;
+  s.chase = 0; const want = g.p[1 - s.o].lane, d = Math.sign(want - s.lane); let l = s.lane + d; if (g.dead[l]) l += d; if (d && l >= 0 && l < 3 && !g.dead[l]) { s.from = s.lane; s.lane = l; s.slide = RULES.slideTime; g.ev.push({ k: 'slide', i: s.o, x: s.x, lane: l }); } }
+
+function stagger(p, n) { if (p.mix && p.mix.b) p.ult = 50; p.mix = null; p.stun = n; p.safe = n + RULES.safe; p.wind = null; p.charge = 0; p.rec = 0; p.want = null; }
 
 const rank = s => s.kind === 'shot' ? 0 : s.kind === 'charged' ? 1 : 2;
+const mateOf = (g, u) => g.shots.find(s => s.pair === u.pair && s !== u && s.pow > 0); // the other half, if it still flies
+/* two combinations meet: first the counters, then equal elements cancel, then the rest cancel one for one */
+function comboClash(g) { const C = o => g.shots.filter(s => s.o === o && s.kind === 'combo' && s.pow > 0 && !s.hit);
+  for (const rule of [(a, b) => beats(a, b) || beats(b, a), (a, b) => a === b, () => true]) for (const a of C(0)) for (const b of C(1)) {
+    if (a.pow <= 0 || b.pow <= 0 || a.lane !== b.lane || a.x < b.x - 26 || !rule(a.el, b.el)) continue;
+    const w = beats(a.el, b.el) ? a : beats(b.el, a.el) ? b : null; for (const s of [a, b]) s.pow = s === w ? s.pow * RULES.counterKeep : 0;
+    g.ev.push({ k: 'clash', x: (a.x + b.x) / 2, lane: a.lane, el: w ? w.el : a.el, el2: w ? (w === a ? b : a).el : b.el, win: w ? 'half' : null }); }
+}
 
 function counterWon(g, win, lose) {
   const o = win.o, near = Math.abs(win.x - RULES.playerX[o]) < RULES.perfectRange;
@@ -68,24 +86,26 @@ function step(g, inp) {
     if (p.quake > 0 && --p.quake === 0) {
       const q = g.p[1 - i]; g.ev.push({ k: 'quake', i });
       if (!q.mv) stagger(q, R.crushStun); // jump as it lands to keep your feet
-      for (const l of liveLanes(g)) hurtShrine(g, 1 - i, l, 11 * sudden(g), 'earth');
+      for (const l of liveLanes(g)) hurtShrine(g, 1 - i, l, CLAN_SUPERS.earth.pow * sudden(g), 'earth');
     }
     if (p.stun > 0) { if (!--p.stun) p.combo = 0; if (p.mv) p.mv--; return; }
-    if (!p.wind && !p.rec && !p.quake) p.energy = Math.min(R.energy, p.energy + 1 / R.energyTime);
+    if (!p.wind && !p.rec && !p.mix && !p.quake) p.energy = Math.min(R.energy, p.energy + 1 / R.energyTime);
     if (p.rec > 0) { p.rec--; return; } // committed: no moving, throwing or guarding until this ends
     const d = (k.down ? 1 : 0) - (k.up ? 1 : 0);
-    if (d && !p.quake && (!p.mv || (c.airHop && p.mv < p.mvT - 2))) { let l = p.lane + d; if (g.dead[l]) l += d;
+    if (d && !p.quake && !(p.mix && p.mix.b) && (!p.mv || (c.airHop && p.mv < p.mvT - 2))) { let l = p.lane + d; if (g.dead[l]) l += d;
       if (l >= 0 && l < 3) { if (p.wind) { gainEnergy(g, i, R.feintBack); g.ev.push({ k: 'feint', i, el: p.wind }); } moveTo(g, i, l, c.move); } }
     if (p.mv) { p.mv--; return; }
     if (p.quake) return;
-    if (k.ult && p.ult >= 100) {
-      p.ult = 0; p.rec = 26; p.wind = null; p.charge = 0; g.ev.push({ k: 'ult', i, el: p.clan });
-      if (p.clan === 'fire') shoot(p.lane, 'fire', 30, 5, 'meteor');
-      if (p.clan === 'water') for (const l of liveLanes(g)) shoot(l, 'water', 13, 6, 'wave');
-      if (p.clan === 'air') for (const l of liveLanes(g)) shoot(l, 'air', 12, 9.6, 'tempest');
-      if (p.clan === 'earth') { p.quake = 42; p.rec = 0; }
-      return;
+    if (p.mix) { // bar full and calling the elements: open to a hit; moving away calls it off and keeps the bar
+      const m = p.mix;
+      if (m.b) { if (--m.t > 0) return;
+        if (m.a === m.b) clanSuper(g, i); else { for (const el of [m.a, m.b]) shoot(p.lane, el, R.comboPow * (el === p.clan ? R.ownElement : 1), R.comboSpeed, 'combo');
+        g.shots.slice(-2).forEach(s => { s.pair = g.id; }); } g.ev.push({ k: 'launch', i, key: comboKey(m.a, m.b) }); p.mix = null; p.ult = 0; p.rec = p.quake ? 0 : 26; return; }
+      if (p.want && (p.want !== m.a || p.want === p.clan)) { // only your own element works twice
+        if (!m.a) { m.a = p.want; g.ev.push({ k: 'pick', i, el: m.a }); } else { m.b = p.want; m.t = m.a === m.b && CLAN_SUPERS[m.a].quake ? 1 : R.comboFuse; g.ev.push({ k: 'ult', i, el: p.clan, key: comboKey(m.a, m.b), a: m.a, b: m.b }); } }
+      p.want = null; p.wantT = 0; return;
     }
+    if (k.ult && p.ult >= 100) { if (p.wind) gainEnergy(g, i, R.feintBack); p.mix = { a: null, b: null, t: 0 }; p.wind = null; p.charge = 0; p.want = null; p.wantT = 0; g.ev.push({ k: 'mix', i }); return; }
     if (p.wind) { // winding up; keep holding to charge, let go to throw, move to feint
       const T = THROW[p.wind];
       if (++p.wt < T.start) return;
@@ -99,16 +119,18 @@ function step(g, inp) {
     }
   });
 
-  for (const s of g.shots) s.x += s.v;
+  for (const s of g.shots) { s.x += s.v; if (s.clan) chase(g, s); }
+  comboClash(g);
   for (const a of g.shots) if (!a.o) for (const b of g.shots) {
-    if (!b.o || a.pow <= 0 || b.pow <= 0 || a.lane !== b.lane || a.x < b.x - 26 || a.hit || b.hit) continue;
+    if (!b.o || a.pow <= 0 || b.pow <= 0 || a.lane !== b.lane || a.x < b.x - 26 || a.hit || b.hit || a.kind === 'combo' && b.kind === 'combo') continue;
+    if (a.kind === 'combo' || b.kind === 'combo') { // a throw meets a combination: the right element destroys its half, anything else is swallowed
+      const u = a.kind === 'combo' ? a : b, s = u === a ? b : a, mate = mateOf(g, u); if (!beats(s.el, u.el) && mate && beats(s.el, mate.el)) continue; // it belongs to the other half
+      const won = beats(s.el, u.el); s.pow = 0; g.ev.push({ k: won ? 'half' : 'clash', i: s.o, x: (a.x + b.x) / 2, lane: a.lane, el: s.el, lost: u.el, left: won && mate ? mate.el : null, win: won ? undefined : 'combo' });
+      if (won) { u.pow = 0; gainUlt(g, s.o, R.ultCounter); if (!mate) gainEnergy(g, s.o, R.counterEnergy); }
+      continue; }
     if (a.el === b.el) { // same element: ultimate > charged > normal, and equals cancel out
       const d = rank(a) - rank(b), keep = Math.abs(d) > 1 ? 1 : RULES.priorityKeep; g.ev.push({ k: 'clash', x: (a.x + b.x) / 2, lane: a.lane, el: a.el, win: d ? (d > 0 ? a : b).kind : null });
       a.pow *= d > 0 ? keep : 0; b.pow *= d < 0 ? keep : 0; continue; }
-    const big = s => s.kind !== 'shot' && s.kind !== 'charged', A = big(a), B = big(b);
-    if (A !== B) { // an ultimate rolls over a normal shot, but the right element weakens it
-      const u = A ? a : b, s = A ? b : a; if (beats(s.el, u.el)) { u.pow *= 0.7; gainUlt(g, s.o, R.ultCounter); } s.pow = 0;
-      g.ev.push({ k: 'clash', x: (a.x + b.x) / 2, lane: a.lane, el: s.el }); continue; }
     if (beats(a.el, b.el)) { counterWon(g, a, b); b.pow = 0; } else if (beats(b.el, a.el)) { counterWon(g, b, a); a.pow = 0; }
     else { // no counter either way: both vanish, unless only one of them was charged
       const d = (a.kind === 'shot' ? 0 : 1) - (b.kind === 'shot' ? 0 : 1); g.ev.push({ k: 'clash', x: (a.x + b.x) / 2, lane: a.lane, el: a.el, el2: b.el });
@@ -120,20 +142,23 @@ function step(g, inp) {
     if (!s.hit && past(R.playerX[i] + (i ? -30 : 30))) {
       s.hit = 1;
       if (q.lane === s.lane && !q.mv) {
+        const first = s.kind === 'combo' && g.shots.find(t => t.pair === s.pair && t.id < s.id && t.full);
+        if (first) { s.pow *= first.pow / first.full; continue; } // both halves land together and count as one hit
+        const full = s.pow; if (s.kind === 'combo') s.full = full;
         const cost = R.blockCost * CLANS[q.clan].block, heavy = s.kind !== 'shot';
         if (q.safe > 0 && !q.stun || !heavy && !open(q) && q.energy >= cost) { // guarded: the shot stops here
-          if (!q.safe) { q.energy -= cost; q.rec = R.blockStun; } g.ev.push({ k: 'block', i, lane: s.lane, el: s.el }); s.pow = s.kind === 'meteor' ? s.pow / 2 : 0; if (s.pow <= 0) continue;
+          if (!q.safe) { q.energy -= cost; q.rec = R.blockStun; } g.ev.push({ k: 'block', i, lane: s.lane, el: s.el }); s.pow = s.kind === 'combo' ? s.pow / 2 : 0; if (s.pow <= 0) continue;
         } else if (open(q)) { // caught: long stun, and the shot goes on to the shrine
-          q.combo++; if (q.combo > 1) s.pow *= R.comboScale; else stagger(q, R.stun);
+          q.combo++; if (q.combo > 1) s.pow *= R.comboScale; else stagger(q, s.clan && CLAN_SUPERS[s.clan].stun || R.stun);
           gainEnergy(g, s.o, R.punishEnergy); gainUlt(g, s.o, R.ultPunish); g.ev.push({ k: 'hit', i, lane: s.lane, el: s.el, heavy: true, why: 'punish', combo: q.combo });
         } else { // charged shots and empty energy break a guard
-          q.combo = 1; stagger(q, R.crushStun); s.pow *= 0.7; g.ev.push({ k: 'hit', i, lane: s.lane, el: s.el, heavy, why: 'crush', combo: 1 });
+          q.combo = 1; stagger(q, s.clan && CLAN_SUPERS[s.clan].stun || R.crushStun); s.pow *= 0.7; g.ev.push({ k: 'hit', i, lane: s.lane, el: s.el, heavy, why: 'crush', combo: 1 });
         }
       }
     }
     if (past(R.shrineX[i])) {
       const sh = g.s[i][s.lane], rate = versus(s.el, sh.el), dmg = s.pow * rate * sudden(g), burn = CLANS[g.p[s.o].clan].burn;
-      hurtShrine(g, i, s.lane, dmg, s.el, rate); if (burn && sh.hp > 0) sh.burn = Math.min(20, sh.burn + dmg * burn); s.pow = 0;
+      { const m = s.kind === 'combo' && mateOf(g, s); hurtShrine(g, i, s.lane, dmg, s.el, rate, s.kind !== 'combo' ? undefined : s.clan ? comboKey(s.el, s.el) : m ? comboKey(s.el, m.el) : s.el); } if (burn && sh.hp > 0) sh.burn = Math.min(20, sh.burn + dmg * burn); s.pow = 0;
     }
   }
   g.shots = g.shots.filter(s => s.pow > 0 && !g.dead[s.lane]);
@@ -153,6 +178,10 @@ function think(b, g, i, rnd = Math.random) {
   const incoming = g.shots.filter(s => s.o !== i && !s.hit).map(s => ({ s, t: (RULES.playerX[i] - s.x) / s.v, age: Math.abs(s.x - RULES.playerX[1 - i]) / Math.abs(s.v) }))
     .filter(x => x.t > 0 && x.age > delay * 0.7 && !g.shots.some(m => m.o === i && m.lane === x.s.lane && beats(m.el, x.s.el) && (m.x - x.s.x) * x.s.v > 0)).sort((x, y) => x.t - y.t);
   const here = incoming.find(x => x.s.lane === p.lane);
+  if (p.mix) { if (p.mix.b || b.wait-- > 0) return {}; b.wait = [16, 11, 8, 6][L]; // choose the pair that hurts this shrine most, or surprise
+    const e2 = ELEMENTS.filter(e => e !== p.mix.a || e === p.clan), hurt = e => throwPow(p.clan, e) / THROW[e].pow * versus(e, g.s[1 - i][p.lane].el);
+    if (p.mix.a === p.clan ? rnd() < 0.45 : !p.mix.a && rnd() < 0.4) return { throw: p.clan }; // go for the clan's own attack
+    return { throw: rnd() < skill * 0.6 ? e2.sort((x, y) => hurt(y) - hurt(x))[0] : pick(e2) }; }
   if (p.wind) {
     if (b.bait && p.wt > 7) { b.bait = 0; const l = liveLanes(g).filter(x => Math.abs(x - p.lane) === 1)[0]; if (l !== undefined) return go(l); }
     if (b.hold > 0) { if (here && here.t < 34 && rnd() < skill) { b.hold = 0; return {}; } b.hold--; return { hold: p.wind }; }
@@ -161,7 +190,7 @@ function think(b, g, i, rnd = Math.random) {
   if (p.stun || p.rec || p.mv || b.wait-- > 0) return {};
   b.wait = Math.round([16, 10, 6, 3][L] * (0.6 + rnd() * 0.8));
   const start = (el, hold = 0, bait = 0) => { b.hold = hold ? THROW[el].start + hold : 0; b.bait = bait; b.wait += [26, 16, 8, 4][L]; return { throw: el, hold: hold ? el : null }; };
-  if (p.ult >= 100 && (q.stun || q.rec || rnd() < 0.1 * skill)) return { ult: 1 };
+  if (p.ult >= 100 && !here && (q.stun || q.rec || q.energy < 2 && rnd() < skill || rnd() < 0.1 * skill)) return { ult: 1 };
   if (here) { // counter it, step aside from a charged one, or stand and block
     const ok = ELEMENTS.filter(e => beats(e, here.s.el) && THROW[e].start + 4 < here.t);
     if (p.energy >= 1 && ok.length && rnd() < 0.25 + skill * 0.6) return start(rnd() < skill ? pick(ok) : pick(ELEMENTS));
@@ -182,4 +211,4 @@ function think(b, g, i, rnd = Math.random) {
   const el = rnd() < 0.2 + skill * 0.4 ? best(p.lane) : pick(ELEMENTS), charge = q.lane === p.lane && !q.wind ? 0.12 + skill * 0.25 : 0.06;
   return start(el, rnd() < charge ? RULES.chargeTime + 2 : 0);
 }
-if (typeof module !== 'undefined') module.exports = { layout, newRound, step, newBrain, think, lost, hpSum, liveLanes, sudden };
+if (typeof module !== 'undefined') module.exports = { clanSuper, mateOf, layout, newRound, step, newBrain, think, lost, hpSum, liveLanes, sudden };

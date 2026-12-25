@@ -11,7 +11,7 @@ const chunk = (x, y, el, v = 8) => add({ t: 's', x, y, el, vx: rand(-v, v), vy: 
 const floatText = (x, y, text, col, size = 26) => add({ t: 't', x, y, text, col, size, vy: -1, l: 46 });
 function stepFx() { for (const p of fx) { p.x += p.vx || 0; p.vy = (p.vy || 0) + (p.g || 0); p.y += p.vy; p.r += p.vr || 0; p.l--; } fx = fx.filter(p => p.l > 0); }
 function drawFx(c) { for (const p of fx) { const k = p.l / p.m; c.globalAlpha = Math.min(1, k * 3);
-  if (p.t === 'a') { c.globalAlpha = 1; frame(c, 'magic', p.name, p.a + (p.m - p.l) / p.rate, p.x, p.y, p.scale, p.flip); }
+  if (p.t === 'a') { c.globalAlpha = 1; frame(c, p.sheet || 'magic', p.name, p.a + (p.m - p.l) / p.rate, p.x, p.y, p.scale, p.flip); }
   if (p.t === 'd') { c.fillStyle = p.col; c.fillRect(p.x - p.s / 2 | 0, p.y - p.s / 2 | 0, p.s, p.s); }
   if (p.t === 's') { c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.imageSmoothingEnabled = false; // broken pieces are cut from the crystal or stone picture
     if (p.el) c.drawImage(IMG.crystals, 24 + p.q % 2 * 8, ELEMENTS.indexOf(p.el) * 64 + 16 + p.q * 3, 10, 10, -p.s / 2, -p.s / 2, p.s, p.s); else c.drawImage(IMG.stone, 30 + p.q * 26, 8, 14, 12, -p.s / 2, -p.s / 2, p.s, p.s); c.restore(); }
@@ -25,6 +25,6 @@ try { audio.muted = localStorage.esMute === '1'; } catch { }
 function wakeAudio() { if (audio.ctx) { if (audio.ctx.state === 'suspended') audio.ctx.resume(); return; }
   const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
   audio.ctx = new A(); audio.out = audio.ctx.createGain(); audio.out.gain.value = audio.muted ? 0 : 1; audio.out.connect(audio.ctx.destination);
-  for (const n of SND) fetch('assets/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => audio.ctx.decodeAudioData(b)).then(b => { audio.buf[n] = b; if (n === 'music') { const s = audio.ctx.createBufferSource(), v = audio.ctx.createGain(); s.buffer = b; s.loop = true; v.gain.value = .22; s.connect(v).connect(audio.out); s.start(); } }).catch(() => { }); }
+  for (const n of SND) fetch('assets/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => audio.ctx.decodeAudioData(b)).then(b => { audio.buf[n] = b; if (n === 'music') { const s = audio.ctx.createBufferSource(), v = audio.ctx.createGain(); s.buffer = b; s.loop = true; v.gain.value = .11; s.connect(v).connect(audio.out); s.start(); } }).catch(() => { }); }
 function play(n, vol = .6, rate = 1) { const b = audio.buf[n]; if (!b || audio.muted) return; const now = audio.ctx.currentTime; if (now - (audio.last[n] || 0) < .04) return; audio.last[n] = now; const s = audio.ctx.createBufferSource(), v = audio.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * rand(.95, 1.05); v.gain.value = vol; s.connect(v).connect(audio.out); s.start(); }
 function setMute(m) { audio.muted = m; if (audio.out) audio.out.gain.value = m ? 0 : 1; try { localStorage.esMute = m ? '1' : '0'; } catch { } }

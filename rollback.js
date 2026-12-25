@@ -9,7 +9,7 @@ const readInput = n => { n = Number.isInteger(n) && n > 0 && n < 200 ? n : 0; re
 
 /* ---------- rollback ---------- */
 const AHEAD = 20; // frames to run on guesses before waiting for the friend
-const copyGame = g => ({ ...g, dead: [...g.dead], ev: [], shots: g.shots.map(s => ({ ...s })), p: g.p.map(p => ({ ...p })), s: g.s.map(r => r.map(s => ({ ...s }))) });
+const copyGame = g => ({ ...g, dead: [...g.dead], ev: [], shots: g.shots.map(s => ({ ...s })), p: g.p.map(p => ({ ...p, mix: p.mix && { ...p.mix } })), s: g.s.map(r => r.map(s => ({ ...s }))) });
 const copySide = x => ({ g: copyGame(x.g), press: x.press.map(b => ({ ...b })) });
 const guess = last => 5 * ((last / 5 | 0) % 5); // the friend keeps holding what they hold and presses nothing new
 /* What I do, and what reaches me, can be shown at once: the friend can no longer change it. What becomes of my shots over there waits until it is certain. */
@@ -58,6 +58,6 @@ const seenFrom = (g, side) => !side ? g : { ...g, p: [g.p[1], g.p[0]], s: [g.s[1
 const newPress = () => ({ up: 0, down: 0, ult: 0 });
 function lastPress(b, r) { if (r.up) { b.up = 9; b.down = 0; } if (r.down) { b.down = 9; b.up = 0; } if (r.ult) b.ult = 9;
   const q = { throw: r.throw, hold: r.hold }; for (const k of ['up', 'down', 'ult']) { q[k] = b[k] > 0; if (b[k] > 0) b[k]--; } return q; }
-const usedPress = (b, ev) => ev.forEach(e => { if (e.k === 'hop') b[e.i].up = b[e.i].down = 0; if (e.k === 'ult') b[e.i].ult = 0; });
+const usedPress = (b, ev) => ev.forEach(e => { if (e.k === 'hop') b[e.i].up = b[e.i].down = 0; if (e.k === 'mix') b[e.i].ult = 0; });
 
 if (typeof module !== 'undefined') module.exports = { packInput, readInput, Rollback, fingerprint, seenFrom, newPress, lastPress, usedPress, evKey, showNow };
