@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Schreinwacht</title>
-<meta name="description" content="A pixel art elemental duel in your browser. Counter, block and bait, and break two of your rival's three shrines. Keyboard or touch, one or two players.">
-<meta property="og:title" content="Schreinwacht"><meta property="og:description" content="A pixel art elemental duel in your browser. Counter, block and bait, and break two of your rival's three shrines. Keyboard or touch, one or two players."><meta property="og:type" content="website">
+<meta name="online" content="yes"><meta name="description" content="A pixel art elemental duel in your browser. Counter, block and bait, and break two of your rival's three shrines. Keyboard or touch, alone, with a friend beside you, or online.">
+<meta property="og:title" content="Schreinwacht"><meta property="og:description" content="A pixel art elemental duel in your browser. Counter, block and bait, and break two of your rival's three shrines. Keyboard or touch, alone, with a friend beside you, or online."><meta property="og:type" content="website">
 <meta name="theme-color" content="#17141f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Schreinwacht"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -22,6 +22,7 @@
       <button data-mode="arcade" class="hot">Arcade: beat all four fighters</button>
       <button data-mode="cpu">Duel the computer</button>
       <button data-mode="two">Two players, one keyboard</button>
+      <button data-mode="online" hidden>Play a friend online</button>
       <button data-mode="train">Training</button>
       <button id="howBtn">How to play</button>
     </nav>
@@ -34,6 +35,15 @@
     <div id="cards"></div>
     <div id="opts"></div>
     <div class="row bar"><button id="back">Back</button><button id="go" class="hot">Fight</button></div>
+  </section>
+
+  <section id="online" class="panel" hidden>
+    <h2>Play a friend online</h2>
+    <div id="onChoose"><div><p>Get a link and send it to your friend.</p><button id="invite" class="hot">Invite a friend</button></div>
+      <div><p>Or type the code your friend gave you.</p><b id="typed"></b><div id="keypad"></div><button id="join">Join</button></div></div>
+    <div id="onCode" hidden><p>Send your friend the link, or tell them this code.</p><b id="code"></b><button id="share" class="hot"></button></div>
+    <p id="onNote" role="status"></p>
+    <button id="onBack">Back</button>
   </section>
 
   <section id="how" class="panel" hidden>
@@ -55,7 +65,7 @@
     <div class="row"><button id="howBack" class="hot">Got it</button></div>
   </section>
 
-  <section id="msg" class="panel" hidden><h2 id="mt"></h2><p id="mp"></p><div id="padOpts" hidden></div><div id="trainOpts" hidden></div><div class="row"><button id="again" class="hot"></button><button id="quit">Main menu</button></div></section>
+  <section id="msg" class="panel" hidden><h2 id="mt"></h2><p id="mp"></p><div id="padOpts" hidden></div><div id="netOpts" hidden></div><div id="trainOpts" hidden></div><div class="row"><button id="again" class="hot"></button><button id="quit">Main menu</button></div></section>
 </main>
-<script src="data.js"></script><script src="sim.js"></script><script src="sprites.js"></script><script src="art.js"></script><script src="fx.js"></script><script src="touch.js"></script><script src="training.js"></script><script src="main.js"></script>
+<script src="data.js"></script><script src="sim.js"></script><script src="sprites.js"></script><script src="art.js"></script><script src="fx.js"></script><script src="touch.js"></script><script src="training.js"></script><script src="online.js"></script><script src="main.js"></script>
 </body></html>

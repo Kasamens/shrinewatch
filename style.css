@@ -43,7 +43,8 @@ body.touch.fight{position:fixed;inset:0}
 #coach{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:min(25%,330px);z-index:2;background:#17141fe6;border:3px solid #544c66;padding:8px 12px;text-align:center;pointer-events:none}
 #coach.done{border-color:var(--hot)}#coach h3{font-size:19px;margin:0;color:var(--hot)}#coach p{margin:2px 0 6px;font-size:17px;line-height:1.2}#coach div{display:flex;gap:12px;justify-content:center;align-items:center}#coach b{font:600 17px "Pixelify Sans",monospace}#coach button{font-size:15px;min-height:36px;padding:2px 12px;pointer-events:auto;box-shadow:none}
 body.training #tools{width:min(46%,600px)}
-#padOpts:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#padOpts button{font-size:17px;min-height:44px;padding:4px 12px}#padOpts button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+#padOpts:not([hidden]),#netOpts:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#padOpts button,#netOpts button{font-size:17px;min-height:44px;padding:4px 12px}#padOpts button[aria-pressed=true],#netOpts button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+#online{background:#17141fe6}#onChoose{display:grid;grid-template-columns:1fr 1fr;gap:18px 40px;align-items:center;width:min(760px,100%)}#onChoose>div,#onCode{display:grid;gap:10px;justify-items:center}#keypad{display:grid;grid-template-columns:repeat(6,46px);gap:8px}#keypad button{padding:2px;min-height:42px}#keypad [data-n=x]{font-size:15px}#typed,#code{font:700 36px/1 "Barlow Condensed",sans-serif;letter-spacing:2px;color:var(--hot)}#keypad button:not([data-n=x]){font:700 22px/1 "Barlow Condensed",sans-serif}#code{font-size:64px}#onNote{min-height:1.4em}button:disabled{opacity:.45;cursor:default}
 #trainOpts{display:grid;gap:10px}#trainOpts div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}#trainOpts b{min-width:110px}#trainOpts button{font-size:17px;min-height:44px;padding:4px 12px}#trainOpts button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
 @container (max-width:1000px){#howGrid{grid-template-columns:1fr 1fr}#howGrid>:last-child{grid-column:1/-1}}
 @container (max-width:760px) or (max-height:600px){#howGrid{gap:14px}#howGrid li{font-size:16px}}
@@ -52,7 +53,7 @@ body.training #tools{width:min(46%,600px)}
   body.menu #stage{min-height:100%}#title{background:linear-gradient(#17141fe0,#17141fc0)}
 }
 @container (max-height:480px) and (orientation:landscape){
-  #select .note{display:none}#opts{gap:6px 18px}#opts>div{gap:6px}#opts button{font-size:15px;min-height:40px;padding:3px 9px}#padOpts button{font-size:15px;min-height:40px}#select #cards canvas{height:60px}
+  #select .note{display:none}#opts{gap:6px 18px}#opts>div{gap:6px}#opts button{font-size:15px;min-height:40px;padding:3px 9px}#padOpts button,#netOpts button{font-size:15px;min-height:40px}#online p{font-size:17px}#code{font-size:48px}#select #cards canvas{height:60px}
   body.training.touch #tools{width:calc(27% + 136px)}body.training.touch #tools button{padding:4px;min-width:58px}
   .bar{position:sticky;bottom:-10px;z-index:3;width:100%;padding:8px 0;background:#17141ff2}#title small{font-size:12px}
   #coach{top:4px;padding:3px 8px;width:27%}#coach h3{font-size:15px}#coach p{font-size:14px;line-height:1.1;margin:0 0 3px}#coach b{font-size:14px}#coach button{min-height:30px;font-size:14px}#msg h2{font-size:32px}#trainOpts{gap:6px}#trainOpts button{min-height:40px;font-size:15px}

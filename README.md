@@ -7,6 +7,7 @@ A browser game: open `index.html` through any web server. Plain JavaScript on a 
 - `data.js`: every balance number (elements, counters, clans, rules)
 - `sim.js`: the rules and the computer player, no drawing
 - `main.js`: controls, match flow, drawing, menus
+- `online.js`: playing a friend on another device
 - `training.js`: the lessons and the training rival
 - `art.js`, `fx.js`, `sprites.js`: cut and place the sprite packs, effects, sound
 - `website.sh`: builds the public website version (own fonts, icon, home-screen mode)
@@ -29,3 +30,7 @@ CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . Keep these credits if 
 
 Phones always play sideways. If the app keeps the page upright, `shape()` in `main.js` turns the whole page a quarter turn and `local()` turns finger positions to match. `touch.js` reads swipes, holds and circles.
 Three control schemes (`pick.pads`): joystick + swipe, joystick + tap, one-handed swipes. Chosen on the fighter screen or the pause screen.
+
+## Online play
+
+`online.js`, only on the website. One player gets a six digit code and a link (`?play=123456`), the other opens it. PeerJS (MIT, bundled as `peerjs.min.js`) introduces the two browsers through its free public server, then they talk directly, or through its relay when they cannot. Only button presses are sent. Both run `sim.js` on the same inputs in lockstep, a few frames late to cover the trip, and compare fingerprints every two seconds. So `sim.js` must stay free of randomness and of anything that differs between browsers. Both players need the same version of the game.
