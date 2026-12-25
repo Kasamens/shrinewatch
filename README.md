@@ -1,6 +1,6 @@
 # Shrinewatch
 
-(Earlier versions were called Schreinwacht and Elemental Shrines. The web address, the repository and the relay still use the old name.)
+(Earlier versions were called Schreinwacht and Elemental Shrines. The relay still uses the old name.)
 
 A browser game: open `index.html` through any web server. Plain JavaScript on a canvas, no build step. The files share one scope and `index.html` loads them in order, so a new file needs a line there.
 
