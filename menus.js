@@ -76,7 +76,7 @@ function fillPerks() { const R = RULES, F = CLANS, pct = n => Math.round(Math.ab
     ['Energy', `A pip takes ${secs(R.energyTime)} to come back, but only while you are not throwing or stunned. A feint gives back ${pips(R.feintBack)}.`],
     ['Perfect charge', `Let go as the frame closes on the icon and turns gold: your shot hits ${pct(R.chargePow - 1)} harder and glows. Hold on and that sinks to ${pct(R.chargeLow - 1)}.`],
     ['Charge', `Blocking stops no charge or ultimate. No throw breaks a full shrine alone until the last ${R.suddenDeath / 60} seconds.`],
-    ['Shrine charge', `Charge the element of your own shrine in your lane: it takes ${pct(1 - R.shrineCharge)} less time, so let go sooner.`],
+    ['Shrine charge', `Charge the element of your own shrine in your lane: it takes ${pct(1 - R.shrineCharge)} less time, so let go sooner. Your clan's element also stays gold ${pct(R.homeCharge / R.perfectCharge - 1)} longer.`],
     ['Empty guard', `Without ${pips(R.blockCost)} you cannot block, and even a normal throw breaks through.`],
     ['Hopping', 'Nothing hits you in mid-hop, but the shot flies on to your shrine.'],
     ['After a stun', `You block everything for free for ${secs(R.safe)}. Each further hit during a stun does ${pct(1 - R.comboScale)} less.`],

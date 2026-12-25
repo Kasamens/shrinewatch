@@ -41,6 +41,8 @@ Charging the element of your own shrine in the lane you stand in takes `shrineCh
 
 For `perfectCharge` frames after a charge is full (`primed` in sim.js) letting go gives all of `chargePow`, and the shot is marked `prime` and glows (`shine` in art.js). After that `chargePower` sinks evenly to `chargeLow` at `chargeMax`, when the throw goes off by itself. A late charge still breaks a guard and still beats a normal throw. The window is 8 frames and a helping shrine moves it by 6, so aiming at the middle of one misses the other: the lane decides the timing. The frame that closes in on the icon (draw.js) shows it coming. The free charged shot of the perfect counter switch is not held, so it keeps its own power and never glows.
 
+When clan, element and shrine all match, the gold moment lasts `homeCharge` frames (10 instead of 8, `goldTime` in sim.js). The charge is no faster and no stronger.
+
 ## Who made the art and sound
 - Fighters: "Elementals" (Fire Knight, Water Priestess, Wind Hashashin, Ground Monk), free versions, by chierit, https://chierit.itch.io/ , CC BY 4.0. Frames cut and repacked.
 - Shrines: "Free Dark Crystal Shrine" by Frakassets, CC BY 4.0. Recoloured into four elements.

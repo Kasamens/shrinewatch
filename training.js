@@ -12,10 +12,10 @@ const COURSES = { basic: [
   { id: 6, name: 'Break a guard', need: 1, rival: 'blocks', on: e => e.k === 'hit' && e.i === 1 && e.why === 'crush', key: 'Your rival blocks everything. Hold a throw until it flashes, then let go.', swipe: 'Your rival blocks everything. Swipe, keep your finger down until it flashes, then let go.', tap: 'Your rival blocks everything. Hold a button until it flashes, then let go.' },
   { id: 5, name: 'Punish a charge', need: 2, rival: 'charges', on: e => e.k === 'hit' && e.i === 1 && e.why === 'punish', key: 'Your rival is slowly charging. Hit them with a quick Air throw before they let go.' },
   { id: 7, name: 'Feint', need: 2, rival: 'blocks', on: e => e.k === 'feint' && e.i === 0, key: 'Start a slow Earth throw, then press W or S before it flies.', swipe: 'Start a slow Earth throw, then swipe up or down before it flies.', tap: 'Tap Earth, then push the joystick before it flies.', slide: 'Swipe down for Earth, then push the joystick before it flies.' },
-  { id: 11, name: 'Perfect charge', need: 3, rival: 'stay', on: (e, T) => mine(e, 'throw') && e.prime && !T.boost, miss: (e, T) => mine(e, 'throw') && !e.prime && !T.boost && offBy(T.held),
+  { id: 11, name: 'Perfect charge', need: 3, rival: 'stay', on: (e, T) => mine(e, 'throw') && e.prime && !T.boost, miss: (e, T) => mine(e, 'throw') && !e.prime && !T.boost && offBy(T.held, T.gold),
     tip: (e, T, g) => mine(e, 'wind') && boosted(g.p[0]) && `Your shrine speeds up ${THROW[e.el].name} in this lane. Use another element for now.`,
     key: 'Hold a throw. A frame closes in on the icon: let go the moment it turns gold.', swipe: 'Swipe and keep your finger down. A frame closes in on the icon: let go the moment it turns gold.', tap: 'Hold a button. A frame closes in on the icon: let go the moment it turns gold.', slide: 'Swipe and keep your finger down. A frame closes in on the icon: let go the moment it turns gold.' },
-  { id: 12, name: 'Matching shrine', need: 3, rival: 'stay', on: (e, T) => mine(e, 'throw') && e.prime && T.boost, miss: (e, T) => mine(e, 'throw') && !e.prime && T.boost && offBy(T.held), lit: g => [g.s[0][g.p[0].lane].el],
+  { id: 12, name: 'Matching shrine', need: 3, rival: 'stay', on: (e, T) => mine(e, 'throw') && e.prime && T.boost, miss: (e, T) => mine(e, 'throw') && !e.prime && T.boost && offBy(T.held, T.gold), lit: g => [g.s[0][g.p[0].lane].el],
     tip: (e, T, g) => mine(e, 'wind') && !boosted(g.p[0]) && `The shrine behind you is ${THROW[g.s[0][g.p[0].lane].el].name}. Charge that element here.`,
     key: 'Charge the element of the shrine behind you. It is full sooner, so let go sooner: again just as it turns gold.' },
   { id: 13, name: 'Perfect counter', need: 2, rival: 'heavy', on: e => mine(e, 'switch'), miss: (e, T) => mine(e, 'counter') && !e.perfect ? 'Too early: let it come closer' : mine(e, 'hit') && 'Too late',
@@ -25,8 +25,8 @@ const COURSES = { basic: [
 ], free: [] };
 const DONE = { basic: 14, advanced: 15, free: 16 }; // in the stats, for someone who is not in a lesson: the course they finished, or free practice from the start
 const mine = (e, k) => e.k === k && e.i === 0;
-/* how far a charge was off when it was let go; held: frames since it was full */
-const offBy = held => { const late = held - RULES.perfectCharge + 1; return held < 0 ? held > -7 ? 'Just too early' : 'Too early' : late < 7 ? 'Just too late' : 'Too late'; };
+/* how far a charge was off when it was let go; held: frames since it was full, gold: how long the perfect moment lasts */
+const offBy = (held, gold) => { const late = held - gold + 1; return held < 0 ? held > -7 ? 'Just too early' : 'Too early' : late < 7 ? 'Just too late' : 'Too late'; };
 /* The first fight, for new players: three moves to learn, then a real win against a gentle rival. Their shrines are weak and yours are strong, so that even random throwing wins almost 9 of 10. */
 const FIRST = [
   { name: 'Throw', need: 2, rival: 'away', on: e => e.k === 'shrine' && e.i === 1, key: 'Press any arrow key to throw at the crystal shrine across from you.', swipe: 'Swipe along any diagonal to throw at the crystal shrine across from you.', tap: 'Tap any of the four buttons on the right to throw at the crystal shrine across from you.', slide: 'On the right side, swipe up, down, left or right to throw at the crystal shrine across from you.' },
@@ -35,7 +35,7 @@ const FIRST = [
   { name: 'Now win', need: 2, rival: 'fights', real: true, on: e => e.k === 'fall' && e.i === 1, key: 'Break two of their three shrines. W and S change lanes.', swipe: 'Break two of their three shrines. Swipe up or down to change lanes.', tap: 'Break two of their three shrines. The joystick changes lanes.', slide: 'Break two of their three shrines. The joystick changes lanes.' },
 ];
 const RIVALS = { blocks: 'Blocks', throws: 'Throws', charges: 'Charges', ults: 'Ultimates', fights: 'Fights back' };
-const newTraining = (course = 'basic') => ({ course, first: false, tip: 0, tipText: '', cue: '', held: 0, boost: false, open: false, step: 0, count: 0, done: 0, seen: new Set(), t: 0, turn: 0, hurt: 0, rival: 'blocks', energy: true, ult: false });
+const newTraining = (course = 'basic') => ({ course, first: false, tip: 0, tipText: '', cue: '', held: 0, gold: 0, boost: false, open: false, step: 0, count: 0, done: 0, seen: new Set(), t: 0, turn: 0, hurt: 0, rival: 'blocks', energy: true, ult: false });
 const lessons = T => T.first ? FIRST : COURSES[T.course], lesson = T => lessons(T)[T.step];
 
 /* what the training rival presses this frame */
@@ -54,7 +54,7 @@ function trainRival(T, g, brain) {
 }
 /* before a step: no clock, no shifting, and energy that suits the lesson */
 function trainBefore(T, g) { const L = lesson(T); g.t = RULES.roundTime; g.shift = RULES.shiftEvery; if (T.tip > 0) T.tip--;
-  { const p = g.p[0]; T.held = p.charge - p.need; T.boost = boosted(p); T.open = p.swT > 0; } // as they are when a throw is let go in this step
+  { const p = g.p[0]; T.held = p.charge - p.need; T.gold = goldTime(p); T.boost = boosted(p); T.open = p.swT > 0; } // as they are when a throw is let go in this step
   if (T.first) g.p.forEach(p => { p.ult = Math.min(p.ult, 90); p.swT = 0; }); // ultimates and the perfect counter switch come later
   if (L?.real) { if (g.train !== false) { g.train = false; g.s.forEach((row, i) => row.forEach(s => { s.max = RULES.shrineHp * (i ? .7 : 1.2); s.hp = s.max; s.burn = 0; })); g.shots = []; } return; }
   g.train = true; g.p[1].energy = RULES.energy; if ((L ? L.rival : T.rival) === 'ults') g.p[1].ult = 100; if (L || T.energy) g.p[0].energy = RULES.energy; if (L ? L.ult : T.ult) g.p[0].ult = 100; else if (L) g.p[0].ult = Math.min(g.p[0].ult, 90); }

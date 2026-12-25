@@ -1,7 +1,7 @@
 /* Draws one frame of the fight: arena, shrines, fighters, shots, effects. */
 /* ---------- drawing ---------- */
 /* a shrine that helps its fighter charge: the crystal shines and grows until the charge is ready (sparks: see lend in reactions.js) */
-const lends = (i, l) => phase === 'play' && g.p[i].lane === l && boosted(g.p[i]) && g.p[i].charge < g.p[i].need + RULES.perfectCharge;
+const lends = (i, l) => phase === 'play' && g.p[i].lane === l && boosted(g.p[i]) && g.p[i].charge < g.p[i].need + goldTime(g.p[i]);
 function lending(p, el, x, y, t) { const k = Math.min(1, (p.wt + p.charge) / (THROW[p.wind].start + p.need)), beat = calm ? .5 : .5 + .5 * Math.sin(tick / 3); c.save(); c.globalCompositeOperation = 'lighter';
   c.globalAlpha = .55 + .35 * beat; crystal(c, el, x, y, t, 96 * (1.05 + .1 * k)); c.globalAlpha = .25 + .25 * k; crystal(c, el, x, y, t, 96 * (1.35 + .35 * k + .08 * beat)); c.restore(); }
 let bg, bgFor, mood = 0;
@@ -21,7 +21,7 @@ function render() {
     if (g.dead[p.lane] && !p.mv) return;
     frame(c, p.clan, v.an, v.n || 0, x - (i ? -1 : 1) * 16 * (v.block / 30) ** 2 + (p.stun && !calm ? Math.sin(tick * 1.9) * 2 : 0), y + 2, 3, !!i, v.white > .4);
     if (p.wind) { const T = THROW[p.wind], z = .5 + Math.min(1, p.wt / T.start) * 1.2 + (p.charge < p.need ? p.charge / p.need : .35 + .65 * (chargePower(p) - RULES.chargeLow) / (RULES.chargePow - RULES.chargeLow)) * 1.5, now = primed(p); // the tell: which element, and how big
-      frame(c, 'magic', BOLT[p.wind], (tick / 4 | 0) % 5, x + (i ? -46 : 46), y - 60, z, !!i); if (now) shine(c, BOLT[p.wind], (tick / 4 | 0) % 5, x + (i ? -46 : 46), y - 60, z, !!i, tick); icon(c, p.wind, x, y - 158, 36); if (p.charge > 0 && p.charge < p.need + RULES.perfectCharge) { const r = 24 + 30 * (1 - Math.min(1, p.charge / p.need)), h = now ? 6 : 3; c.fillStyle = now ? '#ffd25a' : '#fff3d0'; for (const e of [-r, r - h]) { c.fillRect(x - r, y - 158 + e, 2 * r, h); c.fillRect(x + e, y - 158 - r, h, 2 * r); } } /* a frame closes in on the icon and turns gold: let go now */ }
+      frame(c, 'magic', BOLT[p.wind], (tick / 4 | 0) % 5, x + (i ? -46 : 46), y - 60, z, !!i); if (now) shine(c, BOLT[p.wind], (tick / 4 | 0) % 5, x + (i ? -46 : 46), y - 60, z, !!i, tick); icon(c, p.wind, x, y - 158, 36); if (p.charge > 0 && p.charge < p.need + goldTime(p)) { const r = 24 + 30 * (1 - Math.min(1, p.charge / p.need)), h = now ? 6 : 3; c.fillStyle = now ? '#ffd25a' : '#fff3d0'; for (const e of [-r, r - h]) { c.fillRect(x - r, y - 158 + e, 2 * r, h); c.fillRect(x + e, y - 158 - r, h, 2 * r); } } /* a frame closes in on the icon and turns gold: let go now */ }
     if (p.mix) mixing(c, p, i, x, y, tick);
     if (!demo() && phase === 'play') orbs(p, v, x, y - 126); });
   for (const s of g.shots) shot(c, s, X(s.x + s.v * late), LY[s.lane] - 60, LY[s.lane] + 4, tick);

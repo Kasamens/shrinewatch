@@ -25,8 +25,9 @@ const throwPow = (clan, el) => THROW[el].pow * (clan === el ? RULES.ownElement :
 const chargeNeed = (g, i, el) => { const s = g.s[i][g.p[i].lane]; return s.hp > 0 && s.el === el ? Math.round(RULES.chargeTime * RULES.shrineCharge) : RULES.chargeTime; };
 const boosted = p => !!p.wind && p.need < RULES.chargeTime;
 /* a charge is perfect for a moment after it is full, then it fades */
-const primed = p => !!p.wind && p.charge >= p.need && p.charge < p.need + RULES.perfectCharge;
-const chargePower = p => { const R = RULES, late = p.charge - p.need - R.perfectCharge; return p.charge < p.need ? 1 : late < 0 ? R.chargePow : R.chargePow - (R.chargePow - R.chargeLow) * Math.min(1, late / (R.chargeMax - p.need - R.perfectCharge)); };
+const goldTime = p => boosted(p) && p.wind === p.clan ? RULES.homeCharge : RULES.perfectCharge; // how long: longer for the clan's own element at a shrine of it
+const primed = p => !!p.wind && p.charge >= p.need && p.charge < p.need + goldTime(p);
+const chargePower = p => { const R = RULES, late = p.charge - p.need - goldTime(p); return p.charge < p.need ? 1 : late < 0 ? R.chargePow : R.chargePow - (R.chargePow - R.chargeLow) * Math.min(1, late / (R.chargeMax - p.need - goldTime(p))); };
 const weakest = (g, i) => g.s[i].filter(s => s.hp > 0).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
 
 function moveTo(g, i, lane, time) { const p = g.p[i]; p.from = p.lane; p.lane = lane; p.mv = p.mvT = time; p.wind = null; p.mix = null; p.charge = 0; p.rec = 0; g.ev.push({ k: 'hop', i }); }
@@ -233,4 +234,4 @@ function think(b, g, i, rnd = Math.random) {
   const late = rnd() < 0.2 + skill * 0.7 ? rnd() * 5 : rnd() * 45; // good ones let go in the perfect moment, others hold too long
   return start(el, rnd() < charge ? need + 2 + Math.floor(late) : 0);
 }
-if (typeof module !== 'undefined') module.exports = { chargeNeed, boosted, primed, chargePower, clanSuper, mateOf, layout, newRound, step, newBrain, think, lost, hpSum, liveLanes, sudden };
+if (typeof module !== 'undefined') module.exports = { chargeNeed, boosted, goldTime, primed, chargePower, clanSuper, mateOf, layout, newRound, step, newBrain, think, lost, hpSum, liveLanes, sudden };
