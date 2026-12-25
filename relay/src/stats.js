@@ -1,5 +1,6 @@
 /* Anonymous match summaries. One row per match and one per fighter in it. No names, no addresses, nothing that tells players apart. */
 import { DurableObject } from 'cloudflare:workers';
+import { Notes } from './feedback.js';
 
 const EL = ['fire', 'water', 'air', 'earth'], MODES = ['arcade', 'cpu', 'two', 'online', 'train', 'first'], ENDS = ['finished', 'quit', 'left', 'lost'], VIA = ['direct', 'own', 'public'];
 export const COUNTS = ['fire', 'water', 'air', 'earth', 'charged', 'counter', 'perfect', 'block', 'hit', 'crush', 'feint', 'ult', 'empty', 'hop'];
@@ -36,7 +37,7 @@ export class Stats extends DurableObject {
       CREATE TABLE IF NOT EXISTS usage (day INTEGER PRIMARY KEY, saves INTEGER, reads INTEGER);
       CREATE TABLE IF NOT EXISTS rounds (id TEXT, nr INTEGER, win INTEGER, secs INTEGER, sudden INTEGER, first INTEGER, PRIMARY KEY (id, nr)) WITHOUT ROWID;`);
     const add = (table, cols) => { const have = this.sql.exec(`SELECT name FROM pragma_table_info('${table}')`).toArray().map(r => r.name); for (const c of cols) if (!have.includes(c)) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${c} INTEGER`); };
-    add('matches', ['run', ...AT]); add('sides', ['fps', 'slow', ...MORE]); this.ready = new Map(); }
+    add('matches', ['run', ...AT]); add('sides', ['fps', 'slow', ...MORE]); this.ready = new Map(); this.notes = new Notes(this); }
   all(q, ...a) { const c = this.sql.exec(q, ...a), rows = c.toArray(); this.read = (this.read || 0) + c.rowsRead; return rows; }
   used(day) { return this.all('SELECT saves, reads FROM usage WHERE day = ?', day)[0] || { saves: 0, reads: 0 }; }
   use(day, saves, reads) { this.sql.exec('INSERT INTO usage VALUES (?1, ?2, ?3) ON CONFLICT (day) DO UPDATE SET saves = saves + ?2, reads = reads + ?3', day, saves, reads); }
@@ -56,11 +57,16 @@ export class Stats extends DurableObject {
     });
     this.use(day, 1, 0); return 'saved';
   }
+  mayRead(day) { return this.used(day).reads <= MAX_READ; }
+  /* what players wrote (feedback.js) */
+  addNote(m, who) { return this.notes.add(m, who); }
+  listNotes(from, count) { return this.notes.list(from, count); }
+  removeNotes(ids) { return this.notes.remove(ids); }
   /* wrong passwords: a pause after 20 in ten minutes */
   mayTry(now = Date.now()) { const t = Math.floor(now / 6e5); if (this.wrong[0] !== t) this.wrong = [t, 0]; return this.wrong[1] < 20; }
   missed() { this.wrong[1]++; }
   /* a report is kept for ten minutes, and there is a daily limit on how much may be read for them */
-  lookup(key, make, now = Date.now()) { const old = this.ready.get(key), day = Math.floor(now / 864e5); if (old && now - old.at < 6e5) return old.x; if (this.used(day).reads > MAX_READ) return old?.x ?? null;
+  lookup(key, make, now = Date.now()) { const old = this.ready.get(key), day = Math.floor(now / 864e5); if (old && now - old.at < 6e5) return old.x; if (!this.mayRead(day)) return old?.x ?? null;
     this.read = 0; const x = make(); this.use(day, 0, this.read); this.ready.set(key, { at: now, x }); return x; }
   report(days, mode) { return this.lookup(days + mode, () => this.count(days, mode)); }
   csv() { return this.lookup('csv', () => this.table()); }

@@ -14,6 +14,7 @@ A browser game: open `index.html` through any web server. Plain JavaScript on a 
 - `screen.js`: fits the game to the screen and switches between screens; `menus.js`: the menus (every page: title on top, choices as labelled rows, Back bottom left, forward bottom right)
 - `online.js`: the connection to a friend; `rollback.js`: keeps the fight the same on both sides; `online-match.js`: codes, waiting, start and rematch
 - `stats.js`: anonymous match summaries (moves, rounds, damage, ultimates, rematches, smoothness), website only, with an off switch on the title screen
+- `feedback.js`: the feedback page and when the result screen asks for it, website only
 - `supers.js`: how the six combination ultimates look; `clan-supers.js`: the four clan-only ones
 - `pack-super.py`, `pack-own.py`, `pack-meteor.py`: cut and recolour `assets/super.png`, `own.png` and `meteor.png` from the packs below (`python3 pack-meteor.py <game folder> <output folder>`)
 - `main.js`: starts the game and keeps it running
@@ -76,3 +77,7 @@ With a full bar, the ultimate button opens a call (`mix` in sim.js) and two diff
 - Joystick: `stick()` in `hud.js` draws it (a knob on an up and down rail), `STICK` in `touch.js` has the distances.
 - Perks tab: `fillPerks` in `menus.js` writes How to play, Perks, with every number read from `data.js`.
 - Invitations: `SEND` and `sendLink` in `online-match.js`. `preview.jpg` is a picture of the game that chat apps show under the link.
+
+## Feedback
+
+`feedback.js` sends a thumbs up or down and an optional comment to the relay (`/stats/feedback`, kept by `relay/src/feedback.js`, read and deleted on the private stats page). The page lies over the title screen or the result and leaves `state` alone. The result screen asks after `ASK` finished matches (`localStorage.esAsk` counts down). `window.SHRINEWATCH_FEEDBACK = 'test'` in a test copy's `index.html` shows the page without sending. Release the relay before the website.

@@ -26,7 +26,7 @@ function menuRows() {
   if (state === 'settings') $('setRows').innerHTML = rows([ROW.sound(), ROW.buzz(), ROW.pads(), ROW.stats()]) + (statsURL ? '<div><b></b><div><button id="statsMore">What is sent</button></div></div>' : '');
   if (state === 'privacy') $('statRows').innerHTML = rows([ROW.stats()]);
   if (state === 'pause') $('msgRows').innerHTML = rows([...T && !T.first ? trainRows() : [], pick.mode !== 'two' && ROW.pads(), ROW.sound()]); if (state === 'pause' && T && !T.first) arrows();
-  if (state === 'over') $('msgRows').innerHTML = net?.link.conn ? rows([['You', 'a', heroes(), pick.a]]) : '';
+  if (state === 'over') $('msgRows').innerHTML = (net?.link.conn ? rows([['You', 'a', heroes(), pick.a]]) : '') + askRow();
   $('change').hidden = !!(net || T || state === 'over' && ladder?.won);
 }
 function choose(k, v) { play('ui');

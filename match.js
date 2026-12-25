@@ -17,7 +17,7 @@ function afterRound() { if (demo()) { wins = [0, 0]; startRound(); return; } if 
   if (w === 2) { t = 'Draw'; p = 'Both sides fell together.'; }
   else if (pick.mode === 'two') { t = `Player ${w + 1} wins`; p = `${CLANS[g.p[w].clan].hero} takes it ${wins[w]} to ${wins[1 - w]}.`; }
   else if (!w) { t = 'You win'; p = `${foe} is beaten, ${wins[0]} to ${wins[1]}.`; } else { t = 'You lose'; p = `${foe} takes it, ${wins[1]} to ${wins[0]}.`; }
-  statsEnd('finished', w);
+  statsEnd('finished', w); askAfter(w);
   if (ladder) { if (!w) { if (ladder.at === 3) { t = 'Champion'; p = `${CLANS[pick.a].hero} has beaten all four fighters.`; b = 'Play again'; ladder.at = -1; } else { b = 'Next fight'; p += ` ${3 - ladder.at} to go.`; } } else b = 'Try again'; ladder.won = !w; }
   $('mt').textContent = t; $('mp').textContent = p; $('again').textContent = b; show('over'); if (net) netOver(); }
 const newLadder = () => ({ at: 0, list: [...ELEMENTS.filter(e => e !== pick.a), pick.a] });

@@ -1,8 +1,9 @@
 /* Shrinewatch relay: passes the messages of an online match between two players whose devices cannot connect directly.
    One room per six digit code. Nothing of that is stored or logged.
-   /stats takes the anonymous match summaries of players who have not switched them off (stats.js) and shows them to whoever knows the password (dashboard.js). */
+   /stats takes the anonymous match summaries of players who have not switched them off (stats.js), and what players choose to tell us (feedback.js), and shows both to whoever knows the password (dashboard.js). */
 import { DurableObject } from 'cloudflare:workers';
 import { Stats, clean } from './stats.js';
+import { cleanNote } from './feedback.js';
 import { dashboard } from './dashboard.js';
 export { Stats };
 
@@ -24,6 +25,7 @@ export default {
 
 async function stats(request, env, url) {
   const store = env.STATS.get(env.STATS.idFromName('all'));
+  if (url.pathname === '/stats/feedback' && request.method === 'POST') return feedback(request, store);
   if (url.pathname !== '/stats/match') return dashboard(request, env, url, store);
   if (request.method !== 'POST') return new Response('POST only', { status: 405 });
   if (!allowed(request.headers.get('Origin'))) return new Response('Not allowed', { status: 403 });
@@ -31,6 +33,16 @@ async function stats(request, env, url) {
   const text = await request.text(); let m = null; try { m = text.length <= 3000 ? clean(JSON.parse(text)) : null; } catch { }
   if (!m) return new Response('Not a match', { status: 400 });
   const r = await store.save(m); return new Response(null, { status: r === 'saved' ? 204 : 429 });
+}
+
+/* the game reads the answer, so that it can tell the player whether the words arrived */
+async function feedback(request, store) {
+  const origin = request.headers.get('Origin'); if (!allowed(origin)) return new Response('Not allowed', { status: 403 });
+  const answer = status => new Response(null, { status, headers: { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } });
+  if (+request.headers.get('Content-Length') > 4000) return answer(413);
+  const text = await request.text(); let m = null; try { m = text.length <= 4000 ? cleanNote(JSON.parse(text)) : null; } catch { }
+  if (!m) return answer(400);
+  return answer(await store.addNote(m, request.headers.get('CF-Connecting-IP') || '') === 'saved' ? 204 : 429);
 }
 
 export class Room extends DurableObject {

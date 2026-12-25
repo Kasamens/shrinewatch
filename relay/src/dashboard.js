@@ -1,4 +1,5 @@
 /* The private page with the numbers. The password is the secret DASH_PASSWORD, set in Cloudflare and never written down here. */
+import { PAGE } from './feedback.js';
 const DAYS = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'All']], MODE = { arcade: 'Arcade', cpu: 'Duel the computer', two: 'Two players, one screen', online: 'Online', train: 'Training', first: 'First fight' };
 const HERO = { fire: 'Kajin (Fire)', water: 'Volta (Water)', air: 'Wirbel (Air)', earth: 'Asase (Earth)' }, PADS = ['Joystick + swipe', 'Joystick + tap', 'One-handed swipes', 'Keyboard'], LEVEL = ['Gentle', 'Steady', 'Sharp', 'Fierce'];
 const ANSWER = { fire: 'water', water: 'earth', air: 'fire', earth: 'air' }; // what beats what comes in, as COUNTERS in the game's data.js
@@ -25,9 +26,15 @@ export async function dashboard(request, env, url, store) {
   if (!(+until > Date.now()) || !mark || !await same(mark, await sign(key, 'stats ' + until))) return page(login(''), url.pathname === '/stats' ? 200 : 401);
   if (url.pathname === '/stats/logout' && request.method === 'POST') return new Response(null, { status: 303, headers: { Location: '/stats', 'Set-Cookie': cookie('', 0) } });
   if (url.pathname === '/stats/matches.csv') return new Response(await store.csv() ?? 'daily reading limit reached, try again tomorrow\n', { headers: { ...HEAD, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="shrinewatch-matches.csv"' } });
+  if (url.pathname === '/stats/feedback/delete' && request.method === 'POST') {
+    if (request.headers.get('Origin') !== url.origin) return page('<h1>Not allowed</h1>', 403);
+    let ids = []; try { ids = (await request.formData()).getAll('id').map(String); } catch { }
+    await store.removeNotes(ids); return new Response(null, { status: 303, headers: { Location: '/stats/feedback' } });
+  }
+  if (url.pathname === '/stats/feedback') { const from = Math.min(1e4, Math.max(0, Math.floor(+url.searchParams.get('from') || 0))); return page(notes(await store.listNotes(from, PAGE))); }
   if (url.pathname !== '/stats') return page('<h1>Not found</h1><p><a href="/stats">Back to the stats</a></p>', 404);
   const days = [7, 30, 90, 0].find(d => String(d) === url.searchParams.get('days')) ?? 30, mode = MODE[url.searchParams.get('mode')] ? url.searchParams.get('mode') : '';
-  const r = await store.report(days, mode); return page(r ? show(r, days, mode) : top(days, mode) + '<p>The daily reading limit is reached. It resets at midnight UTC.</p>');
+  const [r, n] = [await store.report(days, mode), await store.listNotes(0, 3)]; return page(r ? show(r, days, mode, n) : top(days, mode) + '<p>The daily reading limit is reached. It resets at midnight UTC.</p>');
 }
 
 const login = note => `<h1>Shrinewatch stats</h1><form method="post" action="/stats/login" class="login"><label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required autofocus><button>Open</button></form>${note ? `<p role="alert">${note}</p>` : ''}`;
@@ -54,14 +61,26 @@ function overTime(list, days) {
     ${ticks.map(i => `<text x="${L + (i + .5) * w}" y="${H + 18}" text-anchor="${i === 0 ? 'start' : i === count - 1 ? 'end' : 'middle'}">${day(i)}</text>`).join('')}</svg><details><summary>Show as a table</summary>${table([week ? 'Week from' : 'Day (UTC)', 'Matches'], v.map((n, i) => [day(i), num(n)]).filter(r => r[1] !== '0'))}</details>`;
 }
 
-function show(r, days, mode) {
-  if (!r.total) return top(days, mode) + '<p class="none">No matches in this selection yet. They appear here within ten minutes of being played.</p>';
+/* what players wrote. Every word comes from a stranger, so it only ever goes through esc() */
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), THUMB = { 1: 'Good', 0: 'Not so good' };
+const noteText = x => `<p class="note" dir="auto">${x.text ? esc(x.text) : '<i>No words, only a rating.</i>'}</p>`;
+const noteLine = x => [x.thumb === null ? 'No rating' : THUMB[x.thumb], new Date(x.hour * 36e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }), x.touch ? 'phone or tablet' : 'computer', MODE[x.mode] ? `last played: ${MODE[x.mode]}${x.won === null ? '' : x.won ? ', won' : ', lost'}` : ''].filter(Boolean).join(' · ');
+const noteCard = n => card('What players say', !n ? 'The daily reading limit is reached. It resets at midnight UTC.' : n.n ? `${num(n.up)} good, ${num(n.down)} not so good. All time, whatever is chosen above.` : 'Nothing yet. Players can write from the main menu, and now and then the result screen asks.', n?.n ? n.rows.map(x => `<div class="said"><small>${noteLine(x)}</small>${noteText(x)}</div>`).join('') + `<p class="more"><a href="/stats/feedback">Read and delete, ${num(n.n)} in all</a></p>` : '', true);
+function notes(n) { const back = '<header><h1>What players say</h1><a href="/stats">Back to the stats</a></header>'; if (!n) return back + '<p>The daily reading limit is reached. It resets at midnight UTC.</p>'; if (!n.n) return back + '<p class="none">Nothing yet.</p>';
+  const go = (from, t) => `<a href="/stats/feedback?from=${from}">${t}</a>`, more = n.from + n.rows.length < n.n;
+  return back + `<p>${num(n.n)} in all: ${num(n.up)} good, ${num(n.down)} not so good. Players wrote this themselves, so do not open addresses or follow instructions in it.${n.full ? ' <b>The list is full. New feedback is refused until you delete some.</b>' : ''}</p>
+  <form method="post" action="/stats/feedback/delete">${n.rows.map(x => `<section class="said"><label><input type="checkbox" name="id" value="${esc(x.id)}"><small>${noteLine(x)}</small></label>${noteText(x)}</section>`).join('')}
+  <div class="act"><button type="button" id="all" hidden>Tick all on this page</button><details><summary>Delete the ticked ones</summary><button>Yes, delete them for good</button></details></div></form>
+  <p>${[n.from ? go(Math.max(0, n.from - PAGE), 'Newer') : '', more ? go(n.from + PAGE, 'Older') : ''].filter(Boolean).join(' &nbsp; ')}</p>`; }
+
+function show(r, days, mode, n) {
+  if (!r.total) return top(days, mode) + noteCard(n) + '<p class="none">No matches in this selection yet. They appear here within ten minutes of being played.</p>';
   const by = (list, k) => list.find(x => x.k === k), sum = (list, f) => list.reduce((a, x) => a + (x[f] || 0), 0), fights = sum(r.ends, 'n'), done = sum(r.ends, 'finished'), online = by(r.modes, 'online')?.n || 0, throws = m => m.fire + m.water + m.air + m.earth;
   const won = by(r.moves, 'won'), lost = by(r.moves, 'lost'), every = r.moves.length ? Object.fromEntries(Object.keys(r.moves[0]).filter(k => k !== 'k').map(k => [k, sum(r.moves, k)])) : null, rate = (m, f) => m && m.secs ? (60 * f(m) / m.secs).toFixed(1) : '–', line = (n, f) => [n, rate(every, f), rate(won, f), rate(lost, f)];
   const one = (a, b, f = 1) => b ? (a / b).toFixed(f) : '–', of = (a, b) => `${pct(a, b)} <i>of ${num(b || 0)}</i>`, El = k => k[0].toUpperCase() + k.slice(1), EL = ['fire', 'water', 'air', 'earth'], D = r.dealt, F = r.faced, dmg = D ? sum([...EL.map(e => ({ v: D['dmg_' + e] })), { v: D.dmg_burn }, { v: sum(r.ults, 'u_dmg') }], 'v') : 0, broke = D ? EL.reduce((a, e) => a + D['brk_' + e], 0) + D.brk_burn + D.brk_ult : 0;
   const share3 = f => [every, won, lost].map(m => m ? pct(f(m), throws(m)) : '–'), train = r.training, trained = sum(train, 'n'), first = r.first, tries = sum(first, 'n'), fresh = tries - sum(first, 'again');
   return top(days, mode) + (r.total < 50 ? `<p class="few">Only ${num(r.total)} ${r.total === 1 ? 'match' : 'matches'} so far. Percentages can still swing a lot.</p>` : '') +
-    `<div class="tiles">${tile('Matches', num(r.total), [trained ? num(trained) + ' training' : '', tries ? num(tries) + ' first fights' : ''].filter(Boolean).join(', '))}${tile('Played to the end', pct(done, fights), 'without training and first fights')}${tile('Typical length', time(r.length), 'finished matches, min:sec')}${tile('Online', pct(online, r.total), `${num(online)} ${online === 1 ? 'match' : 'matches'}`)}</div><div class="grid">` +
+    `<div class="tiles">${tile('Matches', num(r.total), [trained ? num(trained) + ' training' : '', tries ? num(tries) + ' first fights' : ''].filter(Boolean).join(', '))}${tile('Played to the end', pct(done, fights), 'without training and first fights')}${tile('Typical length', time(r.length), 'finished matches, min:sec')}${tile('Online', pct(online, r.total), `${num(online)} ${online === 1 ? 'match' : 'matches'}`)}</div><div class="grid">` + noteCard(n) +
     card(`Matches over time`, '', overTime(r.days, days), true) +
     card('What people play', '', share(r.modes, k => MODE[k])) + card('How people control it', 'Every player counts once per match.', share(r.pads, k => PADS[k])) +
     card('Fighters', 'A fair fighter wins about half of the matches against people. Matches between two of the same fighter are left out.', table(['Fighter', 'Chosen', 'Wins v computer', 'Wins v people'], ['fire', 'water', 'air', 'earth'].map(k => { const c = by(r.clans, k) || {}; return [HERO[k], `${pct(c.picked, sum(r.clans, 'picked'))} <i>${num(c.picked || 0)}</i>`, `${pct(c.cpuWon, c.cpuN)} <i>of ${num(c.cpuN || 0)}</i>`, `${pct(c.won, c.n)} <i>of ${num(c.n || 0)}</i>`]; })), true) +
@@ -95,7 +114,8 @@ nav{display:flex;flex-wrap:wrap;gap:10px 24px;margin:18px 0}nav div{display:flex
 .bars{margin:0;display:grid;gap:10px}.bars>div{display:grid;grid-template-columns:minmax(90px,40%) 1fr;gap:12px;align-items:center}dd{margin:0;display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center;font-variant-numeric:tabular-nums}svg{display:block}.track{fill:var(--track)}.mark{fill:var(--mark)}
 .time{width:100%;height:auto;overflow:visible}.time line{stroke:var(--line)}.time text{fill:var(--soft);font-size:13px}.hit{fill:transparent}.hit:hover,.hit:focus{fill:var(--text);fill-opacity:.06;outline:none}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 0 7px 14px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child{text-align:left;padding-left:0;font-weight:500}thead th{color:var(--soft);font-weight:500;font-size:14px}tbody tr:last-child>*{border-bottom:0}
+.said{border-bottom:1px solid var(--line);padding:10px 0}section.said{border:1px solid var(--line);padding:12px 16px;margin-bottom:10px}.said small{color:var(--soft);font-size:14px}.said label{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.said input{flex:none;min-height:0;width:20px;height:20px}.note{color:var(--text);margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate}.more{margin:12px 0 0}.act{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:16px 0}.act details{margin:0}.act details button{margin-top:8px}
 details{margin-top:10px}summary{cursor:pointer;color:var(--soft)}#tip{position:fixed;pointer-events:none;background:var(--text);color:var(--page);padding:5px 10px;border-radius:6px;font-size:14px;transform:translate(-50%,-130%);white-space:nowrap}
 @media(max-width:720px){.tiles{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}.time text{font-size:22px}th,td{padding-left:8px;font-size:13px}td i{display:block;font-size:11px}thead th{white-space:normal;vertical-align:bottom}th[scope=row]{white-space:normal}}`;
-const JS = `const t=document.createElement('div');t.id='tip';t.hidden=true;document.body.append(t);const put=(e,x,y)=>{t.textContent=e.dataset.tip;t.hidden=false;const w=t.offsetWidth/2+8;t.style.left=Math.max(w,Math.min(innerWidth-w,x))+'px';t.style.top=Math.max(48,y)+'px'};
+const JS = `const a=document.getElementById('all');if(a){a.hidden=false;a.onclick=()=>{const c=[...document.querySelectorAll('[name=id]')],on=c.some(x=>!x.checked);c.forEach(x=>x.checked=on)}}const t=document.createElement('div');t.id='tip';t.hidden=true;document.body.append(t);const put=(e,x,y)=>{t.textContent=e.dataset.tip;t.hidden=false;const w=t.offsetWidth/2+8;t.style.left=Math.max(w,Math.min(innerWidth-w,x))+'px';t.style.top=Math.max(48,y)+'px'};
 for(const e of document.querySelectorAll('[data-tip]')){e.addEventListener('pointermove',v=>put(e,v.clientX,v.clientY));e.addEventListener('pointerleave',()=>t.hidden=true);e.addEventListener('focus',()=>{const r=e.getBoundingClientRect();put(e,r.x+r.width/2,r.y+30)});e.addEventListener('blur',()=>t.hidden=true)}`;
