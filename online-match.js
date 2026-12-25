@@ -51,6 +51,6 @@ addEventListener('keydown', e => { if (state !== 'online' || $('onChoose').hidde
 addEventListener('paste', e => { if (state !== 'online' || $('onChoose').hidden) return; const m = (e.clipboardData?.getData('text') || '').replace(/\s/g, '').match(/\d{6}/); if (m) { typed = m[0]; netShow('choose'); } });
 $('invite').onclick = () => netOpen(newCode(), true); $('join').onclick = () => { if (typed.length === 6) netOpen(typed, false); };
 $('onBack').onclick = () => { netLeave(); joinCode = ''; menuSelect(); show('select'); };
-$('share').onclick = async () => { const url = netURL(); if (navigator.share && touch) { try { await navigator.share({ title: 'Schreinwacht', text: 'Fight me in Schreinwacht!', url }); } catch { } return; } try { await navigator.clipboard.writeText(url); $('share').textContent = 'Link copied'; } catch { $('onNote').textContent = url; } setTimeout(() => { $('share').textContent = shareText; }, 2500); };
+$('share').onclick = async () => { const url = netURL(); if (navigator.share && touch) { try { await navigator.share({ title: 'Shrinewatch', text: 'Fight me in Shrinewatch!', url }); } catch { } return; } try { await navigator.clipboard.writeText(url); $('share').textContent = 'Link copied'; } catch { $('onNote').textContent = url; } setTimeout(() => { $('share').textContent = shareText; }, 2500); };
 const shareText = $('share').textContent = touch && navigator.share ? 'Send the link' : 'Copy the link';
 if (online) document.querySelector('[data-mode=online]').hidden = false;

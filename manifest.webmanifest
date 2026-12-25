@@ -1,6 +1,6 @@
 {
- "name": "Schreinwacht",
- "short_name": "Schreinwacht",
+ "name": "Shrinewatch",
+ "short_name": "Shrinewatch",
  "description": "A pixel art elemental duel in your browser. Counter, block and bait, and break two of your rival's three shrines. Keyboard or touch, alone, with a friend beside you, or online.",
  "start_url": "./",
  "display": "fullscreen",
