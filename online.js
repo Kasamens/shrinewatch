@@ -37,7 +37,7 @@ const usedPress = (b, ev) => ev.forEach(e => { if (e.k === 'hop') b[e.i].up = b[
    Everything on a public relay can be read by others, so nothing personal may go in here: only button presses and fighters do.
    The public relay drops messages above about ten a second, so everything is collected and sent in one message per gap. */
 const RELAY = { url: 'wss://broker.emqx.io:8084/mqtt', topic: 'schreinwacht/2/', gap: 108 };
-const OWN_RELAY = { url: '', gap: 33 }; // the address of our Worker, such as wss://schreinwacht-relay.example.workers.dev; empty = not used
+const OWN_RELAY = { url: 'wss://schreinwacht-net.kam247.workers.dev', gap: 33 }; // our own Cloudflare Worker (relay/); empty = not used
 const relayURL = own => own ? window.SCHREINWACHT_OWN_RELAY ?? OWN_RELAY.url : window.SCHREINWACHT_RELAY || RELAY.url;
 class RoomLine { // our own relay, used like Mqtt below
   constructor(url, hear, ready) { Object.assign(this, { url, hear, ready, dead: false, tries: 0 }); this.connect(); this.timer = setInterval(() => { if (this.up) this.ws.send('ping'); }, 25000); }
