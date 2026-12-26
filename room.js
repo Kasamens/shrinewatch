@@ -73,7 +73,7 @@ function roomConnect() {
   room.line = null;
   old?.end();
   room.renewedAt = performance.now();
-  const line = room.line = new RoomLine(`${relayURL(true)}/hall/${room.code}`, text => {
+  const line = room.line = new RoomLine(`${ownRelayURL()}/hall/${room.code}`, text => {
     if (room !== mine || mine.line !== line) return;
     let message;
     try { message = JSON.parse(text); } catch { return; }
@@ -143,9 +143,9 @@ function roomTick() {
 const REFUSED = { version: 'This room uses another version of the game. Everyone reload the page, then try again.', none: 'That room was not found. Check the code, or ask for a new link.', full: `This room is full. It holds ${ROOM_SIZE} people.` };
 
 const validMatch = m => m && wholeNumber(m.n, 1, 1e9) && /^\d{6}$/.test(m.code)
-  && (!m.begun || m.begun.els?.length === 2 && m.begun.els.every(okEl) && wholeNumber(m.begun.arena, 0, 2));
+  && (!m.begun || m.begun.els?.length === 2 && m.begun.els.every(isElement) && wholeNumber(m.begun.arena, 0, 2));
 const validState = s => typeof s.owner === 'string' && READY_WAITS.includes(s.wait) && wholeNumber(s.arena, 0, 2) && Array.isArray(s.members) && s.members.length <= ROOM_SIZE && Array.isArray(s.line)
-  && s.members.every(m => m && typeof m.id === 'string' && okEl(m.el))
+  && s.members.every(m => m && typeof m.id === 'string' && isElement(m.el))
   && Array.isArray(s.slow) && s.slow.every(x => x && typeof x.id === 'string' && Number.isFinite(x.left))
   && Array.isArray(s.matches) && s.matches.length <= FIGHTS && s.matches.every(validMatch);
 
@@ -230,8 +230,8 @@ function roomFightStarts(start) {
 function roomCertainFrame(rollback, G) {
   const feed = room?.feed;
   if (!feed || net.side) return;
-  if (feed.part !== rollback.part) { feed.part = rollback.part; feed.runs.push([-1, rollback.part]); }
-  const presses = rollback.mine[rollback.s] * 200 + rollback.theirs[rollback.s], newest = feed.runs.at(-1);
+  if (feed.part !== rollback.roundIndex) { feed.part = rollback.roundIndex; feed.runs.push([-1, rollback.roundIndex]); }
+  const presses = rollback.myInputs[rollback.safeFrame] * 200 + rollback.friendInputs[rollback.safeFrame], newest = feed.runs.at(-1);
   if (presses === feed.presses) newest[1]++; else { feed.runs.push([presses, 1]); feed.presses = presses; }
   if (++feed.frames % RUN_FRAMES && G.over === null) return;
   roomFeed();
@@ -261,7 +261,7 @@ function roomFightOver(winner) {
   // The connection stays a little longer: the other side may still need my last presses
   const old = net;
   net = null;
-  setTimeout(() => { old.halt(); clearTimeout(old.soon); old.link.end(); }, 3000);
+  setTimeout(() => { old.halt(); clearTimeout(old.startTimer); old.link.end(); }, 3000);
   roomBack();
 }
 

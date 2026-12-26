@@ -13,7 +13,7 @@ A browser game: open `index.html` through any web server. Plain JavaScript on a 
 - `draw.js`: the fight itself; `hud.js`: bars, clock, on-screen controls, banners
 - `screen.js`: fits the game to the screen and switches between screens; `menus.js`: the menus (every page: title on top, choices as labelled rows, Back bottom left, forward bottom right)
 - `room-hub.js`: the rules of a room (who is in it, whose turn, the record of the fight), runs on the relay; `room.js`: the room's page, fighting in turns, watching
-- `online.js`: the connection to a friend; `rollback.js`: keeps the fight the same on both sides; `online-match.js`: codes, waiting, start and rematch
+- `online.js`: the connection to a friend; `rollback.js`: keeps the fight the same on both sides; `online-match.js`: codes, waiting, start and rematch. To understand online play, start with `playFrame` and `catchUpWithFriend` in `rollback.js`
 - `stats.js`: anonymous match summaries (moves, rounds, damage, ultimates, rematches, smoothness), website only, with an off switch on the title screen
 - `feedback.js`: the feedback page and when the result screen asks for it, website only
 - `supers.js`: how the six combination ultimates look; `clan-supers.js`: the four clan-only ones
