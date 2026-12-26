@@ -269,6 +269,7 @@ function roomFightOver(winner) {
 function roomFightBroke(title) {
   if (net.on && phase === 'done' && matchOver()) return roomFightOver(wins[0] === wins[1] ? 2 : wins[0] > wins[1] ? 0 : 1);
   statsEnd(title === 'Your friend left' ? 'left' : 'lost');
+  tally = null; // this fight can't go on, so it must not be sent again later with the round and the connection already gone
   netLeave();
   roomOutcome({ t: 'broken' });
   roomBack();
