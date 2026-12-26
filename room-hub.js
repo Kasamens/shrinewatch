@@ -47,10 +47,11 @@ class RoomHub {
   /* send(message) goes to everyone in the room, or to one member if it has a `to`.
      before: the last known state, when this member takes over from another owner.
      ownerLeft: that owner said goodbye. Otherwise they only fell silent, and stay in the room like any silent member. */
-  constructor({ owner, version, send, newMatchCode, now, before = null, ownerLeft = false }) {
+  constructor({ owner, version, send, newMatchCode, now, before = null, ownerLeft = false, arena = 0 }) {
     Object.assign(this, { owner, version, send, newMatchCode, now });
     this.term = (before?.term || 0) + 1;
     this.wait = before?.wait || READY_WAITS[0];
+    this.arena = before?.arena ?? arena;
     this.members = (before?.members || []).filter(m => !ownerLeft || m.id !== before.owner).map(m => ({ ...m, seen: now }));
     this.line = (before?.line || []).filter(id => this.member(id));
     this.matches = (before?.matches || []).map(match => ({ ...match, since: now, brokenAt: 0, log: [] })); // the fighters send the record again, see `length` in state()
@@ -69,7 +70,7 @@ class RoomHub {
   state() {
     const counting = Object.entries(this.slow).filter(([, { hereSince }]) => hereSince !== null);
     return {
-      t: 'room', r: ROOM_VERSION, owner: this.owner, term: this.term, wait: this.wait, count: this.count, last: this.last, line: this.line,
+      t: 'room', r: ROOM_VERSION, owner: this.owner, term: this.term, wait: this.wait, arena: this.arena, count: this.count, last: this.last, line: this.line,
       slow: counting.map(([id, { hereSince }]) => ({ id, left: Math.max(0, hereSince + this.wait * SECONDS - this.now) })),
       members: this.members.map(({ id, name, el, ready, wins, champion }) => ({ id, name, el, ready, wins, champion })),
       matches: this.matches.map(({ a, b, n, names, code, begun, log }) => ({ a, b, n, names, code, begun, length: log.length })),
@@ -89,6 +90,7 @@ class RoomHub {
     switch (message.t) {
       case 'bye': return this.remove(id);
       case 'wait': if (id === this.owner && READY_WAITS.includes(message.seconds)) { this.wait = message.seconds; this.changed = true; } return;
+      case 'arena': if (id === this.owner && wholeNumber(message.arena, 0, 2)) { this.arena = message.arena; this.changed = true; } return;
       case 'line': return this.setLine(member, !!message.on);
       case 'ready': member.ready = !!message.on && this.line.includes(id); this.changed = true; return;
       case 'log': if (match) this.sendLog(match, id, message.from); return;

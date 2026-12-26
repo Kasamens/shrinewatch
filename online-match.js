@@ -36,7 +36,7 @@ function netHear(k, d) {
 function netHello(ready) { net.meReady = ready; net.link.send({ t: 'hi', v: gameVersion(), el: pick.a, ready, stats: statsOn() }); netTry(); }
 /* the host starts once both are ready and the trip time has been measured */
 function netTry() { if (!net.host || net.on || !net.meReady || !net.theirs?.ready || net.soon) return; const n = net; n.soon = setTimeout(() => { n.soon = 0; if (net !== n || !n.link.conn?.open || !n.meReady || !n.theirs?.ready) return;
-  const d = { t: 'start', a: pick.a, b: n.theirs.el, arena: pick.arena, delay: n.link.delay(), match: n.match + 1, ...(statsOn() && n.theirs.stats && { id: statsId() }) }; // counted only if both players have match stats on
+  const d = { t: 'start', a: pick.a, b: n.theirs.el, arena: room?.state ? room.state.arena : pick.arena, delay: n.link.delay(), match: n.match + 1, ...(statsOn() && n.theirs.stats && { id: statsId() }) }; // counted only if both players have match stats on
   n.link.send(d); netStart(d); }, 900); }
 function netStart(d) { met(); net.match = d.match; net.els = [d.a, d.b]; net.arena = d.arena; net.on = true; net.statsId = statsOn() && /^[0-9a-z]{16}$/.test(d.id) ? d.id : null; net.meReady = false; net.theirs = null; net.friendPaused = false; const n = net, m = d.match;
   net.lock = new Rollback(d.delay, net.side, x => n.link.send({ ...x, n: m })); net.lock.sure = G => { statsStep(G); roomCertainFrame(net.lock, G); }; if (room) roomFightStarts(d); startMatch(); if (tally) tally.via = net.link.conn?.relay; for (const x of net.early || []) if (x.n === m) net.lock.get(x); net.early = []; }

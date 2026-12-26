@@ -30,7 +30,7 @@ function drawCards() { if (imagesLeft) return; document.querySelectorAll('.panel
 
 /* the rows of the page that is open now */
 function menuRows() {
-  if (state === 'select') menuSelect(); if (state === 'hero') menuHero(); if (state === 'online') netRows();
+  if (state === 'select') menuSelect(); if (state === 'hero') menuHero(); if (state === 'online') netRows(); if (state === 'roomSet') roomSettings();
   if (state === 'settings') $('setRows').innerHTML = rows([ROW.sound(), ROW.buzz(), ROW.pads(), ROW.stats()]) + (statsURL ? '<div><b></b><div><button id="statsMore">What is sent</button></div></div>' : '');
   if (state === 'privacy') $('statRows').innerHTML = rows([ROW.stats()]);
   if (state === 'pause') $('msgRows').innerHTML = rows([...T && !T.first ? trainRows() : [], pick.mode !== 'two' && ROW.pads(), ROW.sound()]); if (state === 'pause' && T && !T.first) arrows();
@@ -39,8 +39,8 @@ function menuRows() {
 }
 function choose(k, v) { play('ui');
   if (k === 'sound') { setMute(v === '0'); muteText(); } else if (k === 'stats') setStats(v === '1');
-  else if (k === 'roomWait') roomSay({ t: 'wait', seconds: +v }); else if (k in ROW) pick[k] = +v; else if (k === 'a' || k === 'b') pick[k] = v; else trainSet(k, v);
-  save(); if (k === 'buzz') buzz(40); if (k === 'arena') { arena = AK[pick.arena]; paintArena(); }
+  else if (k === 'roomWait') roomSay({ t: 'wait', seconds: +v }); else if (k === 'roomArena') { pick.arena = +v; roomSay({ t: 'arena', arena: +v }); } else if (k in ROW) pick[k] = +v; else if (k === 'a' || k === 'b') pick[k] = v; else trainSet(k, v);
+  save(); if (k === 'buzz') buzz(40); if (k === 'arena' || k === 'roomArena') { arena = AK[pick.arena]; paintArena(); }
   if (k === 'pads') { clearInput(); size(); }
   if (T && state === 'pause') { if (k === 'a' || k === 'b') { statsEnd('quit'); startRound(); statsStart(); } said = ''; coach(); render(); }
   if (k === 'a' && state === 'over' && net?.meReady) netHello(true); if (k === 'a' && room) roomHello();
@@ -51,7 +51,7 @@ $('stage').addEventListener('click', e => { const b = e.target.closest('[data-se
 let from = 'title'; const link = (id, to) => $(id).onclick = () => { from = state; show(to); };
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { pick.mode = b.dataset.mode; save(); if (pick.mode === 'online') netLobby(); else show('select'); });
 document.querySelector('[data-mode=two]').hidden = !TWO_PLAYERS; if (touch) $('twoHint').textContent = 'One screen';
-link('howBtn', 'how'); link('setBtn', 'settings'); link('privacyBtn', 'privacy'); link('howBack', 'title'); link('back', 'title'); $('heroBack').onclick = () => { if (!room) return changing ? netHeroDone() : show('title'); show('room'); roomChanged(); }; link('setBack', 'title'); $('privacyBack').onclick = () => show(from === 'title' ? 'title' : 'settings');
+link('howBtn', 'how'); link('setBtn', 'settings'); link('privacyBtn', 'privacy'); $('howBack').onclick = () => show(room ? 'roomSet' : 'title'); link('back', 'title'); $('heroBack').onclick = () => { if (!room) return changing ? netHeroDone() : show('title'); show('room'); roomChanged(); }; link('setBack', 'title'); $('privacyBack').onclick = () => show(from === 'title' ? 'title' : 'settings');
 $('privacyLine').hidden = !statsURL;
 $('firstBtn').onclick = openHero;
 $('go').onclick = () => { met(); if (pick.mode === 'train' && pick.guide === 1) return startFirst(); T = pick.mode === 'train' ? newTraining(GUIDE[pick.guide]) : null; ladder = pick.mode === 'arcade' ? newLadder() : null; inRow = 0; startMatch(); };

@@ -31,7 +31,7 @@ try { myName = cleanName(localStorage.esName); } catch { }
 
 function askName() {
   $('nickText').value = myName;
-  $('room').hidden = true;
+  $(state).hidden = true; // the room's page or its settings, and back to the same one
   $('nick').hidden = false;
   $('nickText').focus({ preventScroll: true });
 }
@@ -42,7 +42,7 @@ function setName() {
   myName = name;
   try { localStorage.esName = name; } catch { }
   roomHello();
-  show('room');
+  show(state);
   roomChanged();
 }
 
@@ -58,7 +58,7 @@ function roomOpen(code, asOwner) {
   ladder = T = null;
   const me = before?.me || [...crypto.getRandomValues(new Uint8Array(10))].map(b => (b % 36).toString(36)).join('');
   lastRoom = { code, me };
-  room = { code, me, back: !!before, openedAt: performance.now(), line: null, hub: null, state: null, heardAt: performance.now(), renewedAt: performance.now(), note: asOwner ? 'Opening the room...' : 'Looking for the room...', fight: 0, feed: null, log: null, skipped: 0, chosen: 0 };
+  room = { code, me, back: !!before, openedAt: performance.now(), line: null, hub: null, state: null, heardAt: performance.now(), renewedAt: performance.now(), note: asOwner ? 'Creating the room...' : 'Looking for the room...', fight: 0, feed: null, log: null, skipped: 0, chosen: 0 };
   room.stop = every(roomTick, 250); // keeps its pace on a covered page
   if (asOwner) roomOwn();
   roomConnect();
@@ -71,7 +71,7 @@ function roomOpen(code, asOwner) {
 /* This device now runs the room: from the start, or because the owner left. */
 function roomOwn(before = null, ownerLeft = false) {
   const mine = room;
-  room.hub = new RoomHub({ owner: room.me, version: gameVersion(), before, ownerLeft, now: performance.now(), newMatchCode: newCode,
+  room.hub = new RoomHub({ owner: room.me, version: gameVersion(), before, ownerLeft, arena: pick.arena, now: performance.now(), newMatchCode: newCode,
     send: message => {
       if (message.to !== mine.me) mine.line?.say('', JSON.stringify(message));
       if (!message.to || message.to === mine.me) queueMicrotask(() => { if (room === mine) roomHear(message); });
@@ -236,7 +236,7 @@ const REFUSED = { version: 'This room uses another version of the game. Everyone
 
 const validMatch = m => m && wholeNumber(m.n, 1, 1e9) && /^\d{6}$/.test(m.code)
   && (!m.begun || m.begun.els?.length === 2 && m.begun.els.every(okEl) && wholeNumber(m.begun.arena, 0, 2));
-const validState = s => wholeNumber(s.term, 1, 1e9) && typeof s.owner === 'string' && READY_WAITS.includes(s.wait) && Array.isArray(s.members) && s.members.length <= ROOM_SIZE && Array.isArray(s.line)
+const validState = s => wholeNumber(s.term, 1, 1e9) && typeof s.owner === 'string' && READY_WAITS.includes(s.wait) && wholeNumber(s.arena, 0, 2) && Array.isArray(s.members) && s.members.length <= ROOM_SIZE && Array.isArray(s.line)
   && s.members.every(m => m && typeof m.id === 'string' && okEl(m.el))
   && Array.isArray(s.slow) && s.slow.every(x => x && typeof x.id === 'string' && Number.isFinite(x.left))
   && Array.isArray(s.matches) && s.matches.length <= FIGHTS && s.matches.every(validMatch);
@@ -565,8 +565,21 @@ function roomNextUp() {
   $('nextUp').textContent = me.ready ? `Waiting for ${rival.name}` : `Ready for ${rival.name}?`;
 }
 
+/* Everybody sees the settings and may change their own name. The rest is up to the owner. */
+function roomSettings() {
+  if (!room) return;
+  const S = room.state, name = document.createElement('i');
+  name.textContent = myName;
+  const row = (title, key, options, now) => room.hub ? rows([[title, key, options, now]])
+    : `<div><b>${title}</b><i>${options.find(([value]) => value === now)[1]}, set by the owner</i></div>`;
+  const html = `<div><b>Name</b>${name.outerHTML}<button id="roomName">Change</button></div>`
+    + (S ? row('Player wait time', 'roomWait', READY_WAITS.map(n => [n, n + ' s']), S.wait) + row('Arena', 'roomArena', list(AK.map(k => ARENAS[k][0])), S.arena) : '');
+  if ($('roomRows').dataset.html !== html) { $('roomRows').innerHTML = html; $('roomRows').dataset.html = html; }
+}
+
 function roomPage() {
   roomNextUp();
+  if (state === 'roomSet') roomSettings();
   if (state !== 'room' || !room) return;
   $('roomNews').textContent = roomNews();
   const S = room.state, order = m => { const at = S.line.indexOf(m.id); return at < 0 ? 99 : at; };
@@ -583,10 +596,6 @@ function roomPage() {
   $('roomHero').querySelector('canvas').dataset.el = pick.a;
   $('roomHero').querySelector('b').textContent = CLANS[pick.a].hero;
   $('roomHero').style.setProperty('--c', EC[pick.a][1]);
-  const waitName = 'Ready within', owner = room.hub, wait = S?.wait;
-  const html = rows([ROW.arena(), owner && wait && [waitName, 'roomWait', READY_WAITS.map(n => [n, n + ' s']), wait]])
-    + (!owner && wait ? `<div><b>${waitName}</b><i>${wait} s, set by the owner</i></div>` : '');
-  if ($('roomRows').dataset.html !== html) { $('roomRows').innerHTML = html; $('roomRows').dataset.html = html; }
   const [second, main] = roomButtons();
   for (const [button, use] of [[$('roomSecond'), second], [$('roomMain'), main]]) {
     button.hidden = !use;
@@ -614,9 +623,12 @@ $('people').onclick = event => {
   roomChanged();
 };
 $('roomBack').onclick = () => roomQuit();
-$('roomName').onclick = askName;
+$('roomSetBtn').onclick = () => { play('ui'); show('roomSet'); };
+$('roomSetBack').onclick = () => { show('room'); roomChanged(); };
+$('roomRows').onclick = event => { if (event.target.id === 'roomName') askName(); };
+$('roomHow').onclick = () => show('how');
 $('nickOk').onclick = setName;
-$('nickBack').onclick = () => myName ? show('room') : roomQuit();
+$('nickBack').onclick = () => myName ? show(state) : roomQuit();
 $('nickText').maxLength = NAME_LENGTH;
 $('nickText').onkeydown = event => { if (event.key === 'Enter') setName(); };
 $('returnRoom').onclick = roomReturn;
