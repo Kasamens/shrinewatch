@@ -1,11 +1,13 @@
 /* Shrinewatch relay: passes the messages of an online match between two players whose devices cannot connect directly.
    One room per six digit code. Nothing of that is stored or logged.
+   /hall runs the rooms in which friends meet, fight in turns and watch (hall.js).
    /stats takes the anonymous match summaries of players who have not switched them off (stats.js), and what players choose to tell us (feedback.js), and shows both to whoever knows the password (dashboard.js). */
 import { DurableObject } from 'cloudflare:workers';
 import { Stats, clean } from './stats.js';
 import { cleanNote } from './feedback.js';
 import { dashboard } from './dashboard.js';
 export { Stats };
+export { Hall } from './hall.js';
 
 const GAME = ['https://kasamens.github.io']; // pages that may use this relay
 const allowed = o => GAME.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o || '');
@@ -13,12 +15,13 @@ const MAX_PLAYERS = 10, MAX_SIZE = 8000, MAX_PER_SECOND = 90;
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url), code = url.pathname.match(/^\/room\/(\d{6})$/)?.[1], side = url.searchParams.get('side');
+    const url = new URL(request.url), [, kind, code] = url.pathname.match(/^\/(room|hall)\/(\d{6})$/) || [], side = url.searchParams.get('side');
     if (url.pathname === '/') return new Response('The Shrinewatch relay is running.');
     if (url.pathname.startsWith('/stats')) return stats(request, env, url);
-    if (!code || !/^[hg]$/.test(side || '')) return new Response('Not found', { status: 404 });
+    if (!code || kind === 'room' && !/^[hg]$/.test(side || '')) return new Response('Not found', { status: 404 });
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('WebSocket only', { status: 426 });
     if (!allowed(request.headers.get('Origin'))) return new Response('Not allowed', { status: 403 });
+    if (kind === 'hall') return env.HALLS.get(env.HALLS.idFromName(code)).fetch(request);
     return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(request);
   },
 };

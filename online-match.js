@@ -15,7 +15,7 @@ function netLobby() { if (newcomer && !pick.known) { pick.a = ELEMENTS[Math.floo
 function netRows() { $('onHero').innerHTML = `${pic(pick.a)}${CLANS[pick.a].hero}<i>Change fighter</i>`; $('onRows').innerHTML = rows([ROW.arena()]); }
 /* back from choosing another fighter. If the friend came in the meantime, the fight starts now */
 function netHeroDone() { show('online'); if (net?.link.conn?.open) netHello(true); }
-const openCode = code => isRoomCode(code) ? roomOpen(code, false) : netOpen(code, false); // a match or a room, whichever the code belongs to
+const openCode = code => isRoomCode(code) ? roomOpen(code) : netOpen(code, false); // a match or a room, whichever the code belongs to
 function netShow(k, note) { $('onChoose').hidden = k !== 'choose'; $('onCode').hidden = k !== 'invite'; $('onNote').textContent = note || ''; $('typed').textContent = (typed + '______').slice(0, 6).split('').join(' '); $('join').disabled = typed.length < 6; }
 function netOpen(code, host) { netLeave(); const link = new Link(code, host, (k, d) => { if (net?.link === link) netHear(k, d); }); net = { room: room?.code, early: [], link, host, side: host ? 0 : 1, on: false, match: 0, theirs: null, meReady: false, sums: {}, wait: 0, friendPaused: false, halt: every(() => keepGoing(), 16) };
   if (host) { sendRows(code); $('code').textContent = code.slice(0, 3) + ' ' + code.slice(3); netShow('invite', 'Getting your code ready...'); } else netShow('join', 'Looking for your friend...'); }
