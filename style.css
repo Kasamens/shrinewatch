@@ -63,7 +63,7 @@ body.training:not(.first) #mp{display:none}[data-set=turn]{min-width:44px;paddin
 .page .body{padding-top:14px}#how table{font-size:20px}#beats td{padding-block:9px}
 #online .body{justify-content:safe center;align-items:center;text-align:center}
 /* pause and results */
-#msg{background:#17141fdd}#msg .row{margin-top:6px}#msg .row button{min-width:150px}
+#msg{background:#17141fdd}#msg .row{margin-top:6px}#tip{max-width:38em;background:#2b2636;border:3px solid #544c66;padding:9px 16px;text-wrap:balance}#tip:empty{display:none}#tip b{color:var(--hot)}#tip img{width:26px;height:26px;vertical-align:middle;margin:-4px 4px -2px 0;image-rendering:pixelated}#msg .row button{min-width:150px}
 @container (max-width:760px){.page{padding:14px}#sides,.two{grid-template-columns:1fr}.cols{columns:1}.page .body{justify-content:flex-start}.who span{min-height:140px}#title nav{gap:8px}}
 @container (max-height:480px) and (orientation:landscape){
   .page{padding:8px 16px;gap:8px}.page .body{gap:8px}h2{font-size:28px}.panel p{font-size:16px}.page footer{padding-top:7px;border-width:2px}.page footer button{min-height:44px;font-size:19px;min-width:130px}
@@ -71,7 +71,7 @@ body.training:not(.first) #mp{display:none}[data-set=turn]{min-width:44px;paddin
   #sides{gap:14px}#sides>div{gap:6px}.who span{flex-basis:36%;min-height:110px}.who>div{padding:5px 10px}.who p{font-size:14.5px;line-height:1.15;margin-top:4px}.who b{font-size:23px;display:inline-block;margin-right:8px}.who u{font-size:15px;display:inline-block}.who i{font-size:14px;line-height:1}
   .info{padding:8px 14px}.info b,.info ol{font-size:19px;gap:8px}.info img{width:26px;height:26px}
   .page .body{padding-top:6px}#title nav:has([data-mode=online]:not([hidden]))>.wide:is(button){grid-column:auto}#beats td{padding-block:4px!important}#how li,.tab p{font-size:15.5px;line-height:1.2;margin-bottom:6px}.two{gap:24px}#how td,#how th{padding:3px 6px 3px 0;font-size:15.5px;line-height:1.2}#how td img{width:21px;height:21px;margin-right:4px}
-  #msg{gap:8px;padding-block:8px}#msg h2{font-size:30px}#msgRows>div>b{min-width:84px;text-align:left}#msgRows{gap:6px}body.training #msgRows{flex-direction:row;gap:6px 22px;width:100%}body.training #msgRows>div>b{min-width:66px;text-align:left}body.training #msgRows>div>div{flex-wrap:nowrap;gap:6px}[data-v="-1"]+[data-set=step]{min-width:215px}body.training #msgRows :is([data-set=a],[data-set=b]){padding-inline:5px}#msg .row{margin-top:2px}
+  #msg{gap:8px;padding-block:8px}#tip{max-width:44em;padding:4px 12px}#tip img{width:20px;height:20px}#msg h2{font-size:30px}#msgRows>div>b{min-width:84px;text-align:left}#msgRows{gap:6px}body.training #msgRows{flex-direction:row;gap:6px 22px;width:100%}body.training #msgRows>div>b{min-width:66px;text-align:left}body.training #msgRows>div>div{flex-wrap:nowrap;gap:6px}[data-v="-1"]+[data-set=step]{min-width:215px}body.training #msgRows :is([data-set=a],[data-set=b]){padding-inline:5px}#msg .row{margin-top:2px}
   #privacy .text{gap:6px;max-width:none}#code{font-size:48px}
   #title{gap:8px;padding-block:10px}#title h1{font-size:44px}#title nav{gap:8px;width:min(520px,100%)}#title nav>button{font-size:20px;padding:4px 12px}#title nav span{font-size:15px}#title nav div{gap:8px}#title nav div button{font-size:17px}#title small{font-size:12px}
   body.training.touch #tools{width:calc(27% + 136px)}body.training.touch #tools button{padding:4px;min-width:58px}

@@ -280,6 +280,7 @@ function netStart(start) {
   const rollback = net.rollback;
   rollback.onCertainFrame = game => {
     statsStep(game);
+    tipStep(game, net.side);
     roomCertainFrame(rollback, game); // for those who watch
   };
   if (room) roomFightStarts(start);

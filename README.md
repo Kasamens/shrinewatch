@@ -15,6 +15,7 @@ A browser game: open `index.html` through any web server. Plain JavaScript on a 
 - `room-hub.js`: the rules of a room (who is in it, whose turn, the record of the fight), runs on the relay; `room.js`: the room's page, fighting in turns, watching
 - `online.js`: the connection to a friend; `rollback.js`: keeps the fight the same on both sides; `online-match.js`: codes, waiting, start and rematch. To understand online play, start with `playFrame` and `catchUpWithFriend` in `rollback.js`
 - `stats.js`: anonymous match summaries (moves, rounds, damage, ultimates, rematches, smoothness), website only, with an off switch on the title screen
+- `tips.js`: the tip on the result screen after a loss: counts what cost the most in the match, apart from the match stats, so it also works when those are off
 - `feedback.js`: the feedback page and when the result screen asks for it, website only
 - `supers.js`: how the six combination ultimates look; `clan-supers.js`: the four clan-only ones
 - `pack-super.py`, `pack-own.py`, `pack-meteor.py`: cut and recolour `assets/super.png`, `own.png` and `meteor.png` from the packs below (`python3 pack-meteor.py <game folder> <output folder>`)
