@@ -2,7 +2,7 @@
 /* ---------- match flow ---------- */
 function startRound() { if (round === 1) tipStart(); if (net?.on && !demo()) netRound(); else if (watching && !demo()) watchRound(); else g = newRound(pick.a, ladder && !demo() ? ladder.list[ladder.at] : pick.b, (round * 3 + (ladder ? ladder.at : 0)) % 8, round > 1 && !T && !demo() ? g : null);
   brains = [newBrain(3), newBrain(demo() ? 3 : T?.first ? 0 : ladder ? ladder.at : pick.level)];
-  view = [0, 1].map(() => ({ an: 'idle', t: 0, act: null, block: 0, white: 0, quiet: 0, empty: 0, lack: 0, lackAt: 0 })); fx = []; drop = [0, 0, 0]; freeze = slow = late = 0; cut = null; if (T && !demo()) T = Object.assign(newTraining(T.course), { first: T.first, threw: T.threw, step: T.step, rival: T.rival, energy: T.energy, ult: T.ult }); phase = demo() || T ? 'play' : 'intro'; phaseT = 0; shake = 0; clearInput(); }
+  view = [0, 1].map(() => ({ an: 'idle', t: 0, act: null, block: 0, white: 0, quiet: 0, empty: 0, lack: 0, lackAt: 0 })); fx = []; drop = [0, 0, 0]; freeze = slow = late = 0; cut = null; if (T && !demo()) T = Object.assign(newTraining(T.course), { first: T.first, threw: T.threw, step: T.step, rival: T.rival, energy: T.energy, ult: T.ult }); phase = demo() || T && !opens() ? 'play' : 'intro'; phaseT = 0; shake = 0; clearInput(); }
 function startMatch() { wins = [0, 0]; round = 1; arena = net?.on ? AK[net.arena] : watching ? AK[watching.arena] : ladder ? AK[ladder.at % 3] : AK[pick.arena]; paintArena(); show('fight'); startRound(); statsStart(); }
 function endRound() { if (g.over < 2) wins[g.over]++; else { wins[0]++; wins[1]++; } phase = 'done'; phaseT = 0; if (!demo()) play('win', .5); }
 const matchOver = () => Math.max(...wins) >= RULES.roundsToWin;
@@ -37,7 +37,7 @@ function update() {
   if (slow > 0) { slow--; late = slow % 3 ? 1 - slow % 3 / 3 : 0; if (late) return; }
   phaseT++; stepFx(); shiftFlash = Math.max(0, shiftFlash - .03);
   g.dead.forEach((d, l) => { if (d) drop[l] = Math.min(1, drop[l] + .012); });
-  if (phase === 'intro') { if (phaseT > 105) { phase = 'play'; phaseT = 0; clearInput(); } }
+  if (phase === 'intro') { if (phaseT > (T ? OPENING.end : 105)) { phase = 'play'; phaseT = 0; clearInput(); } $('coach').hidden = !T || phase === 'intro'; }
   else if (phase === 'play') {
     settle(); const tr = T && !demo(); if (tr) trainBefore(T, g);
     if (net?.on && !demo()) { if (!netStep()) { phaseT--; return; } } else if (watching && !demo()) { if (!watchStep()) { phaseT--; return; } } else step(g, [0, 1].map(i => isHuman(i) ? human(i) : tr ? trainRival(T, g, brains[1]) : think(brains[i], g, i))); view[0].quiet++; g.ev.forEach(react); if (!net?.on && !watching) { statsStep(g); if (!demo()) tipStep(g); }
