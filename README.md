@@ -20,6 +20,7 @@ A browser game: open `index.html` through any web server. Plain JavaScript on a 
 - `main.js`: starts the game and keeps it running
 - `training.js`: the Basic and Advanced lessons (`COURSES`), the first fight and the training rival. Each lesson has a fixed `id` for the match stats; give a new one the next free number, in the relay first
 - `art.js`, `fx.js`, `sprites.js`: cut and place the sprite packs, effects, sound
+- `install.js`: the Install button and its steps, and the look for a new release when the game comes back; `offline.js`: the saved copy for playing offline (becomes `sw.js`). Both website only
 - `website.sh`: builds the public website version (own fonts, icon, home-screen mode)
 - `balance.js`: `node balance.js` plays the clans against each other
 
@@ -93,3 +94,13 @@ Hidden since 26 Dec 2026, not removed: Kojo expects it to get the least play. `T
 ## Feedback
 
 `feedback.js` sends a thumbs up or down and an optional comment to the relay (`/stats/feedback`, kept by `relay/src/feedback.js`, read and deleted on the private stats page). The page lies over the title screen or the result and leaves `state` alone. The result screen asks after `ASK` finished matches (`localStorage.esAsk` counts down). `window.SHRINEWATCH_FEEDBACK = 'test'` in a test copy's `index.html` shows the page without sending. Release the relay before the website.
+
+## Installing and playing offline
+
+- `Install` on the title screen (website only, hidden inside the installed app) opens the browser's own question where there is one (Chrome, Edge) and otherwise the steps per device, `DEVICES` in `install.js`.
+- `website.sh` writes `sw.js` from `offline.js`, with a fingerprint of every file of the game. The browser then keeps the whole game. **The network always comes first**; the saved copy is only used when the network fails or takes over four seconds. An invitation link (`?play=`) never takes the saved copy because of a slow network.
+- Release with `sh website.sh <clone of the website> <fonts folder>` and push everything, `sw.js` too. In a clone it keeps the website's own art, fonts and preview (`NEWART=1` takes new ones). Never change a file in the clone by hand afterwards: its fingerprint would be wrong and phones would keep the older offline copy (playing with internet still works).
+- An app that was put aside for more than a minute looks for a new release when it comes back and starts it from the title screen, never during a match.
+- Offline matches are not in the match stats, because they cannot be sent.
+- Turning it off again: publish a `sw.js` that deletes all `caches` starting with `shrinewatch-` and calls `registration.unregister()`. Only deleting the file is not enough on every device.
+- `offline.js` stays out of the Claude version; `install.js` is in it but does nothing there.

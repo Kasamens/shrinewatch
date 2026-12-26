@@ -21,7 +21,7 @@ function netHear(k, d) {
   if (k === 'open') { net.theirs = null; netShow(net.host ? 'invite' : 'join', 'Friend found. Starting...'); netHello(state === 'online'); }
   if (k === 'lost' && (net.on || state === 'over')) netEnd('Connection lost', 'Your friend is no longer connected.'); else if (k === 'lost') { netShow(net.host ? 'invite' : 'join', 'Connection lost. Still trying...'); if (!net.host) net.link.again(); }
   if (k !== 'message') return;
-  if (d.t === 'hi' && okEl(d.el)) { if (d.v !== gameVersion()) return netEnd('Different versions', 'One of you has an older version of the game. Both reload the page, then try again.'); net.theirs = { el: d.el, ready: !!d.ready, stats: d.stats === true }; if (state === 'over' && net.theirs.ready && !net.meReady) $('mp').textContent = 'Your friend wants a rematch.'; netTry(); }
+  if (d.t === 'hi' && okEl(d.el)) { if (d.v !== gameVersion()) return netEnd('Different versions', 'One of you has an older version of the game. Both close it, open it again, then try once more.'); net.theirs = { el: d.el, ready: !!d.ready, stats: d.stats === true }; if (state === 'over' && net.theirs.ready && !net.meReady) $('mp').textContent = 'Your friend wants a rematch.'; netTry(); }
   if (d.t === 'start' && !net.host && okEl(d.a) && okEl(d.b) && d.arena >= 0 && d.arena < 3 && d.arena % 1 === 0 && d.delay >= 2 && d.delay <= 20 && d.delay % 1 === 0 && d.match === net.match + 1) netStart(d);
   if (d.t === 'in' && net.lock && d.n === net.match) net.lock.get(d); else if (d.t === 'in' && d.n === net.match + 1) net.early.push(d);
   if (d.t === 'sum' && net.on && d.n === net.match) netSum(String(d.k), d.h);

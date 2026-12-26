@@ -26,5 +26,5 @@ let g, brains, wins = [0, 0], round = 1, phase = 'intro', phaseT = 0, view, tick
 let slow = 0, late = 0; // slow motion: screen frames left at a third of the speed, and how far we are between two steps of the rules
 const touch = matchMedia('(pointer:coarse)').matches || /[?&]touch/.test(location.search);
 const padsOn = () => touch && pick.pads !== 2 && pick.mode !== 'two' && !demo(); // on phones, pads: 0 joystick + swipe, 1 joystick + tap, 2 one-handed swipes
-const demo = () => state === 'title' || state === 'select' || state === 'hero' || state === 'how' || state === 'settings' || state === 'online' || state === 'privacy';
+const demo = () => state === 'title' || state === 'select' || state === 'hero' || state === 'how' || state === 'settings' || state === 'online' || state === 'privacy' || state === 'install';
 const isHuman = i => !demo() && (i === 0 || pick.mode === 'two');
