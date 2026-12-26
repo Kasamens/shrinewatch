@@ -25,11 +25,11 @@ A browser game: open `index.html` through any web server. Plain JavaScript on a 
 
 ## How the duel works
 A throw costs one of three energy pips, winds up in view, then leaves the thrower open while recovering. Standing still blocks.
-Normal throw < block < charged throw < quick throw into the charge. Moving during a wind-up is a feint. Countering or punishing pays energy back.
+Normal throw < block < charged throw < quick throw into the charge. Moving during a wind-up is a feint: it gives half the energy back (`feintBack` in RULES), and three quarters for Wirbel (`feintBack` in CLANS.air). Countering or punishing pays energy back.
 
 ## The perfect counter switch
 
-After a perfect counter (`counterWon` in sim.js) the fighter has `switchTime` frames (`swT`, for shot `swId`) to press their clan's element. `step` then turns that shot into a free charged one of that element with `switchPow` and `switchSpeed`, instead of the perfect bonus, and the press starts no throw. If it was the clan's element already it only gets charged and never loses power. It closes on a stun, on calling an ultimate, or when the shot is gone. Volta's `mend` went from 2.2 to 4 with it, because rounds have fewer counters now.
+After a perfect counter (`counterWon` in sim.js) the fighter has `switchTime` frames (`swT`, for shot `swId`) to press their clan's element. `step` then turns that shot into a free charged one of that element with `switchPow` and `switchSpeed`, instead of the perfect bonus, and the press starts no throw. If it was the clan's element already it only gets charged and never loses power. It closes on a stun, on calling an ultimate, or when the shot is gone. Volta's `mend` went from 2.2 to 4 with it, because rounds have fewer counters now, and to 6 on 26 Dec 2026 to reward good counters more.
 The computer decides in `think` (`b.sw`, `b.swAt`) and sometimes answers the element a shot may turn into. `canSwitch` in draw.js shows the prompt. In the match stats a switched shot counts as the throw it began as (`was`).
 
 ## The shrine charge

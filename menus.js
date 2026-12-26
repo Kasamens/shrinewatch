@@ -71,17 +71,17 @@ $('tabs').onclick = e => { const n = e.target.dataset.tab; if (n) { play('ui'); 
 const row = (r, h) => `<tr>${r.map(x => `<${h || 'td'}>${x}</${h || 'td'}>`).join('')}</tr>`;
 /* the perks tab: what the rules do without saying so. Every number comes from data.js */
 function fillPerks() { const R = RULES, F = CLANS, pct = n => Math.round(Math.abs(n) * 100) + '%', secs = n => (n / 60).toFixed(1).replace('.0', '') + '&nbsp;seconds', li = all => all.map(([b, t]) => `<li><b>${b}.</b> ${t}</li>`).join(''), who = e => `${pic(e)}${F[e].hero}, ${F[e].perk}`;
-  const pips = n => n === .25 ? 'a quarter pip' : n === .5 ? 'half a pip' : n + ' pips';
+  const pips = n => n === .25 ? 'a quarter pip' : n === .5 ? 'half a pip' : n === .75 ? 'three quarters of a pip' : n + ' pips';
   $('clanPerks').innerHTML = li([
     [who('fire'), `Shrines you hit burn for another ${pct(F.fire.burn)} of the damage.`],
     [who('water'), `Every counter repairs your weakest shrine by ${pct(F.water.mend / R.shrineHp)}.`],
-    [who('air'), `Hops take half the time, you can turn around in mid-air, and you recover ${pct(1 - F.air.rec)} sooner after a throw.`],
+    [who('air'), `Hops take half the time, you can turn around in mid-air, you recover ${pct(1 - F.air.rec)} sooner after a throw, and a feint costs ${pips(1 - F.air.feintBack)} instead of ${pips(1 - R.feintBack)}.`],
     [who('earth'), `Shrines have ${pct(F.earth.hp - 1)} more health, and a block costs ${pips(R.blockCost * F.earth.block)} instead of ${pips(R.blockCost)}.`]]);
   const perfect = R.counterKeep * R.perfectPow - 1;
   $('finer').innerHTML = li([
     ['Perfect counter', `Counter a throw right in front of you and your shot gets ${pct(R.perfectSpeed - 1)} faster and ${pct(perfect)} stronger. Any other counter leaves it ${pct(1 - R.counterKeep)} weaker.`],
     ['Switch', `After a perfect counter, press your own element within ${secs(R.switchTime)} to turn your shot into a charged one. A rival's shot with blinking corners may do the same.`],
-    ['Energy', `A pip takes ${secs(R.energyTime)} to come back, but only while you are not throwing or stunned. A feint gives back ${pips(R.feintBack)}.`],
+    ['Energy', `A pip takes ${secs(R.energyTime)} to come back, but only while you are not throwing or stunned. A feint gives back ${pips(R.feintBack)}, or ${pips(F.air.feintBack)} for ${F.air.hero}.`],
     ['Perfect charge', `Let go as the frame closes on the icon and turns gold: your shot hits ${pct(R.chargePow - 1)} harder and glows. Hold on and that sinks to ${pct(R.chargeLow - 1)}.`],
     ['Charge', `Blocking stops no charge or ultimate. No throw breaks a full shrine alone until the last ${R.suddenDeath / 60} seconds.`],
     ['Shrine charge', `Charge the element of your own shrine in your lane: it takes ${pct(1 - R.shrineCharge)} less time, so let go sooner. Your clan's element also stays gold ${pct(R.homeCharge / R.perfectCharge - 1)} longer.`],
