@@ -8,11 +8,11 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="fonts/fonts.css?v=0b26fb7a">
-<link rel="stylesheet" href="style.css?v=713d868f">
+<link rel="stylesheet" href="style.css?v=d0315fe1">
 </head><body>
 <main id="stage">
   <canvas id="cv" role="img" aria-label="The arena: two fighters on three stone ledges, each guarding three crystal shrines"></canvas>
-  <div id="tools" hidden><button id="pause">Pause</button><button id="mute">Mute</button></div>
+  <div id="tools" hidden><button id="pause">Pause</button><button id="mute">Mute</button><button id="nextUp" class="hot" hidden></button></div>
 
   <div id="coach" hidden><h3 id="ch"></h3><p id="ct"></p><div><b id="cn" role="status"></b><button id="skip">Skip</button><button id="swap">Settings</button></div></div>
 
@@ -52,7 +52,7 @@
     <header><h2>Play online</h2><button id="onHero"></button></header>
     <div class="body">
     <div id="onChoose"><div><h3>Start something new</h3><p>A match against one friend</p><div class="send"></div>
-        <p>A room for more: two fight, the others watch</p><button id="openRoom">Open a room</button></div>
+        <p>A room for up to eight: fight in turns, or watch</p><button id="openRoom">Open a room</button></div>
       <div><h3>Join a room or a match</h3><p>Type the code from your friend</p><b id="typed"></b><div id="keypad"></div><button id="join">Join</button></div></div>
     <div id="onCode" hidden><p>Send your friend the link, or tell them this code.</p><b id="code"></b><div class="send"></div><div id="onRows" class="sets"></div></div>
     <p id="onNote" role="status"></p></div>
@@ -156,8 +156,8 @@
 <script src="screen.js?v=43aeb111"></script>
 <script src="menus.js?v=ec56b1e8"></script>
 <script src="online-match.js?v=6dbed3cd"></script>
-<script src="room-hub.js?v=0a851329"></script>
-<script src="room.js?v=b0d9d3b9"></script>
+<script src="room-hub.js?v=ec723dc3"></script>
+<script src="room.js?v=9d9177ae"></script>
 <script src="feedback.js?v=b418d59f"></script>
 <script src="install.js?v=b008c249"></script>
 <script src="main.js?v=acf02737"></script>

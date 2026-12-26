@@ -9,7 +9,7 @@ export { Stats };
 
 const GAME = ['https://kasamens.github.io']; // pages that may use this relay
 const allowed = o => GAME.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o || '');
-const MAX_PLAYERS = 6, MAX_SIZE = 8000, MAX_PER_SECOND = 90;
+const MAX_PLAYERS = 10, MAX_SIZE = 8000, MAX_PER_SECOND = 90;
 
 export default {
   async fetch(request, env) {

@@ -19,7 +19,7 @@ const ASLEEP = 3000;           // no tick for so long: the device was locked, or
 /* `room` and `watching` are declared in state.js.
    room:      code, me (my id), line (the connection to the relay), hub (only at the owner's), state (the newest from the owner),
               heardAt, note, best (the newest owner I know), probe (see roomProbe), fight (number of the fight I am in or was in last), feed (the record I send), log (the record I receive),
-              skipped (a fight I chose not to watch)
+              skipped (a fight I chose not to watch), chosen (one I chose to watch)
    watching:  n, els, arena, names, fight (the rules and the short presses), at (next run), presses and left (the run being played),
               frames (how many are in hand), waiting, idle */
 
@@ -58,7 +58,7 @@ function roomOpen(code, asOwner) {
   ladder = T = null;
   const me = before?.me || [...crypto.getRandomValues(new Uint8Array(10))].map(b => (b % 36).toString(36)).join('');
   lastRoom = { code, me };
-  room = { code, me, back: !!before, openedAt: performance.now(), line: null, hub: null, state: null, heardAt: performance.now(), renewedAt: performance.now(), note: asOwner ? 'Opening the room...' : 'Looking for the room...', fight: 0, feed: null, log: null, skipped: 0 };
+  room = { code, me, back: !!before, openedAt: performance.now(), line: null, hub: null, state: null, heardAt: performance.now(), renewedAt: performance.now(), note: asOwner ? 'Opening the room...' : 'Looking for the room...', fight: 0, feed: null, log: null, skipped: 0, chosen: 0 };
   room.stop = every(roomTick, 250); // keeps its pace on a covered page
   if (asOwner) roomOwn();
   roomConnect();
@@ -115,6 +115,7 @@ function roomLeave() {
   if (hub) line?.say('', JSON.stringify({ t: 'bye', owner: me }));
   else line?.say('', JSON.stringify({ id: me, t: 'bye' }));
   room = watching = null;
+  roomNextUp();
   stop();
   line?.end();
 }
@@ -142,7 +143,7 @@ function roomTick() {
   const now = performance.now();
   room.hub?.tick(now);
   if (now - (room.helloAt || 0) > ROOM_TIMES.beat || room.saidHere !== onRoomPage()) roomHello();
-  if (room.state?.slow) roomPage(); // the countdown
+  if (room.slow?.length) roomPage(); // the countdown
 
   const awoke = Date.now() - (room.tickedAt || Date.now()) > ASLEEP;
   room.tickedAt = Date.now();
@@ -233,10 +234,12 @@ function roomPassOn(said = true) {
 
 const REFUSED = { version: 'This room uses another version of the game. Everyone reload the page, then try again.', full: `This room is full. It holds ${ROOM_SIZE} people.` };
 
+const validMatch = m => m && wholeNumber(m.n, 1, 1e9) && /^\d{6}$/.test(m.code)
+  && (!m.begun || m.begun.els?.length === 2 && m.begun.els.every(okEl) && wholeNumber(m.begun.arena, 0, 2));
 const validState = s => wholeNumber(s.term, 1, 1e9) && typeof s.owner === 'string' && READY_WAITS.includes(s.wait) && Array.isArray(s.members) && s.members.length <= ROOM_SIZE && Array.isArray(s.line)
   && s.members.every(m => m && typeof m.id === 'string' && okEl(m.el))
-  && (!s.slow || typeof s.slow.id === 'string' && Number.isFinite(s.slow.left))
-  && (!s.match || wholeNumber(s.match.n, 1, 1e9) && /^\d{6}$/.test(s.match.code) && (!s.match.begun || s.match.begun.els?.length === 2 && s.match.begun.els.every(okEl) && wholeNumber(s.match.begun.arena, 0, 2)));
+  && Array.isArray(s.slow) && s.slow.every(x => x && typeof x.id === 'string' && Number.isFinite(x.left))
+  && Array.isArray(s.matches) && s.matches.length <= FIGHTS && s.matches.every(validMatch);
 
 function roomHear(message) {
   if (message.t === 'room' && validState(message)) {
@@ -254,7 +257,7 @@ function roomHear(message) {
   if (message.t !== 'room' || !validState(message)) return;
   for (const m of message.members) m.name = cleanName(m.name) || 'Guest';
   room.state = message;
-  room.slowUntil = message.slow ? performance.now() + message.slow.left : 0;
+  room.slow = message.slow.map(({ id, left }) => ({ id, until: performance.now() + left }));
   room.note = '';
   roomChanged();
 }
@@ -262,13 +265,31 @@ function roomHear(message) {
 const matchNames = match => [0, 1].map(i => cleanName(match.names?.[i]) || 'Guest');
 const memberOf = id => room.state?.members.find(m => m.id === id);
 
+const nameOf = id => memberOf(id)?.name || 'Guest';
+const inMatch = (match, id) => match.a === id || match.b === id;
+const matchNumber = n => room.state?.matches.find(match => match.n === n);
+
+/* Who I am to fight next, as soon as we are both ready. */
+function myRival() {
+  const pair = room.state && roomPairs(room.state).find(ids => ids.includes(room.me));
+  return pair ? memberOf(pair[pair[0] === room.me ? 1 : 0]) : null;
+}
+
+/* The fight to watch: the one I chose, or else the only one there is, unless it is my turn soon. */
+function fightToWatch() {
+  if (watching) return matchNumber(watching.n);
+  const matches = room.state?.matches || [], chosen = matchNumber(room.chosen);
+  if (chosen) return chosen.begun ? chosen : null;
+  return matches.length === 1 && matches[0].begun && matches[0].n !== room.skipped && !myRival() ? matches[0] : null;
+}
+
 function roomChanged() {
-  const match = room.state?.match;
-  if (match && (match.a === room.me || match.b === room.me)) {
+  const mine = room.state?.matches.find(match => inMatch(match, room.me)), match = mine || fightToWatch();
+  if (mine) {
     if (match.n > room.fight && !match.begun) roomFight(match);
     else if (match.n > room.fight) { room.fight = match.n; roomSay({ t: 'broken', n: match.n }); } // I came back too late for it
     if (room.feed?.n === match.n && match.length < room.feed.sent) { room.feed.sent = match.length; roomFeed(); } // a new owner, or something got lost
-  } else if (match?.begun) {
+  } else if (match) {
     if (room.log?.n !== match.n) room.log = { n: match.n, runs: [], match, names: matchNames(match) };
     if (room.log.runs.length < match.length) roomSay({ t: 'log', n: match.n, from: room.log.runs.length });
     roomMayWatch();
@@ -309,6 +330,7 @@ function roomCertainFrame(rollback, G) {
 function roomFeed() {
   room.feed.presses = null; // what has been sent stays as it is, so the next frame starts a new run
   const { n, runs } = room.feed;
+  room.feed.presses = null; // what has been sent stays as it is, so the next frame starts a new run
   while (room.feed.sent < runs.length) {
     const from = room.feed.sent, piece = runs.slice(from, from + RUNS_PER_MESSAGE);
     room.feed.sent += piece.length;
@@ -367,18 +389,19 @@ function roomRecord({ n, from, runs }) {
 
 /* Everyone on the room's page is taken to a fight as soon as all of it so far is here. */
 function roomMayWatch() {
-  const log = room.log, match = room.state?.match;
-  if (state !== 'room' || !$('nick').hidden || !match?.begun || log?.n !== match.n || room.skipped === match.n) return;
+  const log = room.log, match = fightToWatch();
+  if (state !== 'room' || !$('nick').hidden || !match || inMatch(match, room.me) || log?.n !== match.n) return;
   if (log.runs.length >= match.length) watchStart();
 }
 
 function watchStart() {
   const { n, runs, match, names } = room.log;
-  room.skipped = 0;
+  room.skipped = room.chosen = 0;
   watching = { n, names, els: match.begun.els, arena: match.begun.arena, fight: null, at: 0, presses: 0, left: 0, waiting: true, idle: 0,
     frames: runs.reduce((sum, [presses, frames]) => sum + (presses >= 0 ? frames : 0), 0) };
   startMatch();
   if (watching.frames > WATCH.jump) phase = 'play'; // came late: no introduction
+  roomNextUp();
 }
 
 /* A new round, worked out exactly as netRound does it. A fight in a room is always match 1 of its connection. */
@@ -424,7 +447,7 @@ function watchJump() {
 function watchStep() {
   const W = watching;
   if (W.frames > WATCH.jump) { watchJump(); return true; }
-  const ended = room.state?.match?.n !== W.n;
+  const ended = !matchNumber(W.n);
   if (W.waiting && W.frames < WATCH.start && !(W.frames && W.idle > 30)) {
     if (++W.idle > 90 && ended) watchEnd(); // it broke off, and there is nothing more to see
     return false;
@@ -472,55 +495,83 @@ function roomFighter(el) {
 /* Is the room's page in front of me? The countdown for "Ready" waits until it is. */
 const onRoomPage = () => state === 'room' && $('nick').hidden && !document.hidden;
 
-/* Who has to press "Ready" now, and in how many seconds. */
+/* Whose time for "Ready" is running, and how many seconds are left: mine, or my rival's, or anybody's. */
 function roomCountdown() {
-  const slow = room.state?.slow;
-  return slow && { id: slow.id, seconds: Math.max(0, Math.ceil((room.slowUntil - performance.now()) / 1000)) };
+  const slow = room.slow || [], rival = myRival()?.id;
+  const one = slow.find(x => x.id === room.me) || slow.find(x => x.id === rival) || slow[0];
+  return one && { id: one.id, seconds: Math.max(0, Math.ceil((one.until - performance.now()) / 1000)) };
 }
 
 /* What the two buttons at the bottom right do now: [action, label, disabled]. */
 function roomButtons() {
-  const { state: S, me } = room, place = S?.line.indexOf(me) ?? -1, watchable = S?.match?.begun && S.match.a !== me && S.match.b !== me;
+  const { state: S, me } = room, place = S?.line.indexOf(me) ?? -1;
   if (roomEmpty()) return [null, ['reopen', 'Open it again']];
   if (!S || !memberOf(me)) return [null, ['none', 'Ready', true]];
   const step = place < 0 ? ['join', 'AFK', false, true] : ['stepOut', 'AFK', false, false]; // a switch: the last one says whether it is on
-  if (watchable) return [step, ['watch', 'Watch']];
-  if (S.match) return [null, ['none', 'Connecting...', true]];
-  if (place < 0) return [step, ['none', 'Ready', true]];
-  if (place > 1) return [step, ['none', `Number ${place + 1} in line`, true]];
-  if (S.line.length < 2) return [step, ['none', 'Ready', true]];
-  return [step, memberOf(me).ready ? ['unready', 'Not yet'] : ['ready', 'Ready']];
+  if (S.matches.some(match => inMatch(match, me))) return [null, ['none', 'Connecting...', true]];
+  if (myRival()) return [step, memberOf(me).ready ? ['unready', 'Not yet'] : ['ready', 'Ready']];
+  return [step, ['none', place < 0 || S.line.length < 2 ? 'Ready' : waitingPlace(me), true]];
 }
 
 function roomNews() {
   const S = room.state;
   if (room.note) return room.note;
   if (!myName || !S) return 'One moment...';
-  const name = id => memberOf(id)?.name || 'Guest', { match, line, last } = S;
-  if (match) return `${name(match.a)} v ${name(match.b)}${match.begun ? ' is on now.' : ': connecting...'}`;
+  const { matches, line, last } = S, rival = myRival();
   const ended = !last ? '' : last.winner === null || !Array.isArray(last.names) ? 'The last fight broke off. ' : last.winner === 2 ? 'The last fight was a draw. '
     : `${cleanName(last.names[last.winner])} beat ${cleanName(last.names[1 - last.winner])}${last.score ? ` ${last.score[last.winner]} to ${last.score[1 - last.winner]}` : ''}. `;
   if (S.members.length < 2) return 'Send your friends the link, then come back and keep this page open.';
-  if (line.length < 2) return ended + 'A fight needs two people who are not AFK.';
   const countdown = roomCountdown();
   if (countdown?.id === room.me) return `Your turn! Press Ready within ${countdown.seconds} s, or you go AFK.`;
-  if (countdown) return `Waiting for ${name(countdown.id)}: ${countdown.seconds} s.`;
-  return `${ended}Next: ${name(line[0])} v ${name(line[1])}. It starts when both are ready.`;
+  if (countdown && (!rival || rival.id === countdown.id)) return `Waiting for ${nameOf(countdown.id)}: ${countdown.seconds} s.`;
+  if (rival) return `${ended}Your next rival is ${rival.name}. It starts when you are both ready.`;
+  if (matches.length) return ended + (matches.length > 1 ? 'Two fights are on.' : 'A fight is on.');
+  if (line.length < 2) return ended + 'A fight needs two people who are not AFK.';
+  return ended + 'Waiting for the next fighters to be ready.';
+}
+
+/* The place of somebody who has no rival yet. */
+function waitingPlace(id) {
+  const { line, matches } = room.state, paired = roomPairs(room.state).flat();
+  const place = line.filter(x => !paired.includes(x) && !matches.some(match => inMatch(match, x))).indexOf(id);
+  return place ? `Number ${place + 1} in line` : 'Next in line';
 }
 
 function memberStatus(m) {
-  const { match, line } = room.state, place = line.indexOf(m.id);
-  if (match && (match.a === m.id || match.b === m.id)) return 'Fighting';
-  if (place < 0) return 'AFK';
-  if (!match && place < 2) return m.ready ? 'Ready' : 'Up next';
-  return `Number ${place + 1} in line`;
+  if (!room.state.line.includes(m.id)) return 'AFK';
+  const pair = roomPairs(room.state).find(ids => ids.includes(m.id));
+  if (!pair) return waitingPlace(m.id);
+  return `${m.ready ? 'Ready' : 'Next'} against ${nameOf(pair[pair[0] === m.id ? 1 : 0])}`;
+}
+
+/* One line for a fight: who against whom, and the way to it. */
+function fightRow(match) {
+  const row = document.createElement('li'), names = document.createElement('b'), button = document.createElement('button');
+  row.className = 'match';
+  names.textContent = matchNames(match).join(' v ');
+  button.dataset.watch = match.n;
+  button.textContent = match.begun ? 'Watch' : 'Starting';
+  button.disabled = !match.begun || inMatch(match, room.me);
+  row.append(names, button);
+  return row;
+}
+
+/* Over a fight I watch: it is my turn soon, and I can say that I am ready without leaving. */
+function roomNextUp() {
+  const rival = watching && room?.state ? myRival() : null, me = rival && memberOf(room.me);
+  $('nextUp').hidden = !rival;
+  if (!rival) return;
+  $('nextUp').dataset.act = me.ready ? 'unready' : 'ready';
+  $('nextUp').textContent = me.ready ? `Waiting for ${rival.name}` : `Ready for ${rival.name}?`;
 }
 
 function roomPage() {
+  roomNextUp();
   if (state !== 'room' || !room) return;
   $('roomNews').textContent = roomNews();
   const S = room.state, order = m => { const at = S.line.indexOf(m.id); return at < 0 ? 99 : at; };
-  $('people').replaceChildren(...[...S?.members || []].sort((a, b) => order(a) - order(b)).map(m => {
+  const idle = (S?.members || []).filter(m => !S.matches.some(match => inMatch(match, m.id)));
+  $('people').replaceChildren(...(S?.matches || []).map(fightRow), ...idle.sort((a, b) => order(a) - order(b)).map(m => {
     const row = document.createElement('li'), name = document.createElement('b'), status = document.createElement('span');
     row.innerHTML = pic(m.el);
     name.textContent = m.name;
@@ -553,9 +604,15 @@ const ROOM_ACTIONS = {
   ready: () => roomSay({ t: 'ready', on: true }),
   unready: () => roomSay({ t: 'ready', on: false }),
   reopen: () => roomOpen(room.code, true),
-  watch: () => { room.skipped = 0; roomChanged(); },
 };
-$('roomSecond').onclick = $('roomMain').onclick = event => { play('ui'); ROOM_ACTIONS[event.currentTarget.dataset.act]?.(); };
+$('roomSecond').onclick = $('roomMain').onclick = $('nextUp').onclick = event => { play('ui'); ROOM_ACTIONS[event.currentTarget.dataset.act]?.(); };
+$('people').onclick = event => {
+  const button = event.target.closest('[data-watch]');
+  if (!button) return;
+  play('ui');
+  room.chosen = +button.dataset.watch;
+  roomChanged();
+};
 $('roomBack').onclick = () => roomQuit();
 $('roomName').onclick = askName;
 $('nickOk').onclick = setName;
