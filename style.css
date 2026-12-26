@@ -15,7 +15,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #title{align-items:flex-start;text-align:left;padding:20px max(20px,6cqw);background:linear-gradient(100deg,#17141ff2 0 34%,#17141fb0 52%,#17141f00 72%)}
 #title h1{font-size:clamp(40px,10.5cqw,116px);line-height:.98;color:var(--hot);text-shadow:5px 5px 0 var(--red),9px 9px 0 var(--ink)}
 #title p{max-width:26em}
-#title nav{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(480px,100%)}#title nav>button{text-align:left;font-size:24px;line-height:1.15;padding:9px 16px}#title nav span{display:block;font:600 17px/1.2 "Barlow Condensed",sans-serif;opacity:.85}#title .wide{grid-column:1/-1}#title nav div{display:flex;gap:12px}#title nav div button{flex:1 1 auto;font-size:18px;padding:6px 10px}
+#title nav{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(560px,100%)}#title nav>button{text-align:left;font-size:24px;line-height:1.15;padding:9px 16px}#title nav span{display:block;font:600 17px/1.2 "Barlow Condensed",sans-serif;opacity:.85}#title .wide{grid-column:1/-1}#title nav div{display:flex;flex-wrap:wrap;gap:8px}#title nav div button{flex:1 1 auto;min-width:max-content;white-space:nowrap;font-size:18px;padding:6px 8px}/* never narrower than its words; what does not fit goes to a second line */
 small{font-size:14px;max-width:46em;opacity:.85}small a{color:inherit}
 #privacy .text{display:grid;gap:10px;max-width:44em;text-align:left}#privacy .text b{color:var(--hot)}
 button.link{font:inherit;color:inherit;background:none;border:0;box-shadow:none;padding:6px 2px;margin:-6px 0;min-height:0;text-decoration:underline}button.link:hover{background:none}
@@ -55,7 +55,7 @@ body.training:not(.first) #mp{display:none}[data-set=turn]{min-width:44px;paddin
 #sides{flex:1 1 auto;max-height:440px;display:grid;grid-template-columns:1fr 1fr;gap:20px}#sides>div{display:flex;flex-direction:column;gap:10px}.who{flex:1;display:flex;background:#2b2636;border:3px solid var(--c)}.who.b{flex-direction:row-reverse}
 .who span{flex:0 0 48%;min-height:240px;position:relative;background:var(--c)}.who canvas{position:absolute;inset:0;width:100%;height:100%}.who>div{padding:12px 14px}.who p{font-size:19px;line-height:1.25;margin-top:10px;text-shadow:none}
 .who i,.who u,.who b{display:block;font-style:normal;text-decoration:none}.who i{color:var(--hot);font-size:18px}.who b{font:600 34px/1.05 "Pixelify Sans",monospace}.who u{font-size:17px;opacity:.85}
-.chips button{flex:1 1 0;padding-inline:4px;white-space:nowrap}
+.chips button{flex:1 1 0;min-width:max-content;padding-inline:4px;white-space:nowrap}
 .info{background:#2b2636;border:3px solid #3b3548;padding:16px 20px}.info b{font:600 24px/1.1 "Pixelify Sans",monospace;color:var(--hot)}.info ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:14px;font:600 24px/1 "Pixelify Sans",monospace}.info li{margin:0;counter-increment:n;display:flex;align-items:center}.info li:before{content:counter(n);width:1.6em;opacity:.7}.info img{width:34px;height:34px;margin-right:12px;image-rendering:pixelated}
 /* how to play */
 #tabs,#devices{display:flex;flex-wrap:wrap;gap:8px}.two{display:grid;grid-template-columns:1fr 1.2fr;gap:36px;align-items:start}.cols{columns:2;column-gap:40px}.cols li{break-inside:avoid}#how li{margin-bottom:12px;font-size:20px}#how ul{list-style:none;padding:0}.tab p{font-size:19px;margin-bottom:10px}.tab table+p{margin-top:12px}
