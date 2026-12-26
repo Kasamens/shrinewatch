@@ -110,7 +110,7 @@ body.training:not(.first) #mp{display:none}[data-set=turn]{min-width:44px;paddin
 
 /* rooms */
 #onChoose .send+p{margin-top:14px}
-#roomCode{font:700 1em/1 "Barlow Condensed",sans-serif;letter-spacing:2px;color:var(--paper);text-shadow:none;white-space:nowrap}#room header{justify-content:space-between}#roomSend{display:flex;flex-wrap:wrap;gap:8px}#roomSend button{font-size:17px;min-height:44px;padding:4px 14px}
+#roomCode{font:700 1em/1 "Barlow Condensed",sans-serif;letter-spacing:2px;color:var(--paper);text-shadow:none;white-space:nowrap}#room header,#online header{justify-content:space-between}#onHero{font-size:17px;min-height:44px;padding:4px 14px}#onHero img{width:26px;height:26px;margin-right:8px;vertical-align:middle}#onHero i{font:600 17px/1 "Barlow Condensed",sans-serif;color:var(--hot);text-decoration:underline;margin-left:12px}#roomSend{display:flex;flex-wrap:wrap;gap:8px}#roomSend button{font-size:17px;min-height:44px;padding:4px 14px}
 #roomNews{font-size:22px;min-height:1.35em;color:var(--hot)}.inRoom{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
 #people{list-style:none;padding:0;display:grid;gap:8px}#people li{margin:0;display:flex;gap:10px;align-items:center;background:#2b2636;border:3px solid #3b3548;padding:8px 12px}#people li.ready{border-color:var(--hot)}#people img{width:28px;height:28px;image-rendering:pixelated;flex:none}#people b{font:600 22px/1.1 "Pixelify Sans",monospace;color:var(--paper);white-space:nowrap}#people span{margin-left:auto;text-align:right;opacity:.9}
 #onChoose h3{color:var(--hot);margin:0}#onChoose>div+div{border-left:3px solid #3b3548;padding-left:28px}

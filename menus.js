@@ -2,7 +2,7 @@
    Every choice is a labelled row of buttons, made by rows() and carried out by choose(). */
 const CONTROLS = ['Joystick + swipe', 'Joystick + tap', 'One-handed'], MODES = {
   arcade: ['Arcade', 'Beat all four fighters in a row. Each fight is harder than the last.', 'Fight'], cpu: ['Duel', 'One match against the computer.', 'Fight'],
-  two: ['Two players', 'Pick a fighter each.', 'Fight'], online: ['Play online', 'Pick your fighter, then invite your friends.', 'Next'], train: ['Training', 'Basic has six short lessons, Advanced has seven harder ones.', 'Start'] };
+  two: ['Two players', 'Pick a fighter each.', 'Fight'], train: ['Training', 'Basic has six short lessons, Advanced has seven harder ones.', 'Start'] };
 const GUIDE = ['basic', 'basic', 'advanced', 'free']; // pick.guide to a course; 1 is the first fight
 const pics = {}, pic = e => imagesLeft ? '' : pics[e] ||= `<img src="${iconURL(e)}" alt="">`;
 const list = names => names.map((n, i) => [i, n]), heroes = () => ELEMENTS.map(e => [e, pic(e) + CLANS[e].hero]);
@@ -16,21 +16,21 @@ const ROW = { level: () => ['Computer', 'level', list(LEVELS), pick.level], aren
 function side(k, name) { const e = pick[k], f = CLANS[e], u = CLAN_SUPERS[e];
   return `<div><div class="who ${k}" style="--c:${EC[e][1]}"><span><canvas data-side="${k}"></canvas></span><div><i>${name}</i><b>${f.hero}</b><u>${f.name}</u><p><em>${f.perk}.</em> ${f.text}</p><p><em>Ultimate, ${u.name}.</em> ${u.text}</p></div></div><div class="chips" role="group" aria-label="${name}">${heroes().map(button(k, e)).join('')}</div></div>`; }
 function menuSelect() { const m = pick.mode, two = m === 'two'; [$('selTitle').textContent, $('selNote').textContent, $('go').textContent] = MODES[m];
-  $('sides').innerHTML = side('a', two ? 'Player 1' : 'You') + (m === 'arcade' ? `<div class="info"><b>You will face</b><ol>${newLadder().list.map(e => `<li>${pic(e)}${CLANS[e].hero}</li>`).join('')}</ol></div>` : m === 'online' ? '<div class="info"><b>Your friend</b><p>They pick their own fighter on their own screen.</p></div>' : side('b', two ? 'Player 2' : 'Rival'));
-  $('opts').innerHTML = rows([m === 'cpu' && ROW.level(), m === 'train' && ROW.guide(), m !== 'arcade' && !(m === 'online' && joinCode) && ROW.arena()]); drawCards(); }
+  $('sides').innerHTML = side('a', two ? 'Player 1' : 'You') + (m === 'arcade' ? `<div class="info"><b>You will face</b><ol>${newLadder().list.map(e => `<li>${pic(e)}${CLANS[e].hero}</li>`).join('')}</ol></div>` : side('b', two ? 'Player 2' : 'Rival'));
+  $('opts').innerHTML = rows([m === 'cpu' && ROW.level(), m === 'train' && ROW.guide(), m !== 'arcade' && ROW.arena()]); drawCards(); }
 /* a new player's choice before the first fight: all four next to each other, one tap and it starts. The order is new each time, so that no fighter gains from its place */
-let line = [], lineAt = 0;
-function openHero(order) { line = Array.isArray(order) ? order : ELEMENTS.map(e => [Math.random(), e]).sort((a, b) => a[0] - b[0]).map(x => x[1]); lineAt = performance.now(); show('hero'); }
-function menuHero() { $('heroes').innerHTML = line.map(e => { const f = CLANS[e]; return `<button data-hero="${e}"${room ? ` aria-pressed="${e === pick.a}"` : ''} style="--c:${EC[e][1]}"><span><canvas data-el="${e}"></canvas></span><b>${f.hero}</b><u>${pic(e)}${f.name}</u><i><em>${f.perk}.</em> ${f.text}</i></button>`; }).join(''); drawCards(); }
+let line = [], lineAt = 0, changing = false; // changing: the page was opened from Play online or a room, to take another fighter
+function openHero(order) { changing = Array.isArray(order); line = changing ? order : ELEMENTS.map(e => [Math.random(), e]).sort((a, b) => a[0] - b[0]).map(x => x[1]); lineAt = performance.now(); show('hero'); }
+function menuHero() { $('heroes').innerHTML = line.map(e => { const f = CLANS[e]; return `<button data-hero="${e}"${changing ? ` aria-pressed="${e === pick.a}"` : ''} style="--c:${EC[e][1]}"><span><canvas data-el="${e}"></canvas></span><b>${f.hero}</b><u>${pic(e)}${f.name}</u><i><em>${f.perk}.</em> ${f.text}</i></button>`; }).join(''); drawCards(); }
 /* the rival is any of the other three, so that new players don't all learn the game by beating the same one */
 $('heroes').onclick = e => { const el = e.target.closest('[data-hero]')?.dataset.hero; if (!el || performance.now() - lineAt < 350) return; // the second half of a double tap on the button before
-  play('ui'); if (room) return roomFighter(el); const others = ELEMENTS.filter(x => x !== el); pick.a = el; pick.b = others[Math.floor(Math.random() * others.length)]; save(); startFirst(); };
+  play('ui'); if (room) return roomFighter(el); if (changing) { pick.a = el; save(); return netHeroDone(); } const others = ELEMENTS.filter(x => x !== el); pick.a = el; pick.known = true; pick.b = others[Math.floor(Math.random() * others.length)]; save(); startFirst(); };
 function drawCards() { if (imagesLeft) return; document.querySelectorAll('.panel:not([hidden]) :is(#sides, #heroes, #roomHero) canvas').forEach(q => { const w = q.clientWidth, h = q.clientHeight; if (!w || !h) return; if (q.width !== w || q.height !== h) { q.width = w; q.height = h; }
   const x = q.getContext('2d'), b = q.dataset.side === 'b', e = q.dataset.el || pick[q.dataset.side], A = SPR[e].throw, n = tick / 6 % (A.length + 22), still = n >= A.length; x.imageSmoothingEnabled = false; x.clearRect(0, 0, w, h); frame(x, e, still ? 'idle' : 'throw', still ? tick / 8 % SPR[e].idle.length : n, w * (q.dataset.el ? .5 : b ? .54 : .46), h - 10, q.dataset.el ? Math.max(1, Math.floor(Math.min(h / 52, w / 54) * 2) / 2) : Math.max(2, Math.round(Math.min(h / 62, w / 46))), b); }); }
 
 /* the rows of the page that is open now */
 function menuRows() {
-  if (state === 'select') menuSelect(); if (state === 'hero') menuHero();
+  if (state === 'select') menuSelect(); if (state === 'hero') menuHero(); if (state === 'online') netRows();
   if (state === 'settings') $('setRows').innerHTML = rows([ROW.sound(), ROW.buzz(), ROW.pads(), ROW.stats()]) + (statsURL ? '<div><b></b><div><button id="statsMore">What is sent</button></div></div>' : '');
   if (state === 'privacy') $('statRows').innerHTML = rows([ROW.stats()]);
   if (state === 'pause') $('msgRows').innerHTML = rows([...T && !T.first ? trainRows() : [], pick.mode !== 'two' && ROW.pads(), ROW.sound()]); if (state === 'pause' && T && !T.first) arrows();
@@ -49,14 +49,14 @@ $('stage').addEventListener('click', e => { const b = e.target.closest('[data-se
 
 /* going from page to page */
 let from = 'title'; const link = (id, to) => $(id).onclick = () => { from = state; show(to); };
-document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { pick.mode = b.dataset.mode; save(); show('select'); });
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { pick.mode = b.dataset.mode; save(); if (pick.mode === 'online') netLobby(); else show('select'); });
 document.querySelector('[data-mode=two]').hidden = !TWO_PLAYERS; if (touch) $('twoHint').textContent = 'One screen';
-link('howBtn', 'how'); link('setBtn', 'settings'); link('privacyBtn', 'privacy'); link('howBack', 'title'); link('back', 'title'); $('heroBack').onclick = () => { if (!room) return show('title'); show('room'); roomChanged(); }; link('setBack', 'title'); $('privacyBack').onclick = () => show(from === 'title' ? 'title' : 'settings');
+link('howBtn', 'how'); link('setBtn', 'settings'); link('privacyBtn', 'privacy'); link('howBack', 'title'); link('back', 'title'); $('heroBack').onclick = () => { if (!room) return changing ? netHeroDone() : show('title'); show('room'); roomChanged(); }; link('setBack', 'title'); $('privacyBack').onclick = () => show(from === 'title' ? 'title' : 'settings');
 $('privacyLine').hidden = !statsURL;
 $('firstBtn').onclick = openHero;
-$('go').onclick = () => { met(); if (pick.mode === 'online') return netLobby(); if (pick.mode === 'train' && pick.guide === 1) return startFirst(); T = pick.mode === 'train' ? newTraining(GUIDE[pick.guide]) : null; ladder = pick.mode === 'arcade' ? newLadder() : null; inRow = 0; startMatch(); };
+$('go').onclick = () => { met(); if (pick.mode === 'train' && pick.guide === 1) return startFirst(); T = pick.mode === 'train' ? newTraining(GUIDE[pick.guide]) : null; ladder = pick.mode === 'arcade' ? newLadder() : null; inRow = 0; startMatch(); };
 const leave = to => { statsEnd('quit'); netLeave(); joinCode = ''; ladder = T = null; wins = [0, 0]; round = 1; show(to); startRound(); };
-$('again').onclick = again; $('pause').onclick = togglePause; $('quit').onclick = () => room ? roomGiveUp() : leave('title'); $('change').onclick = () => leave('select');
+$('again').onclick = again; $('pause').onclick = togglePause; $('quit').onclick = () => room ? roomGiveUp() : leave('title'); $('change').onclick = () => { if (pick.mode !== 'online') return leave('select'); leave('online'); netLobby(); };
 const muteText = () => $('mute').textContent = audio.muted ? 'Unmute' : 'Mute'; $('mute').onclick = () => { setMute(!audio.muted); muteText(); $('mute').blur(); }; muteText();
 /* the arrow keys move between buttons on every page */
 addEventListener('keydown', e => { const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code]; if (!d || state === 'fight' || e.ctrlKey || e.metaKey || e.altKey) return;

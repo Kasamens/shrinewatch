@@ -90,6 +90,7 @@ Hidden since 26 Dec 2026, not removed: Kojo expects it to get the least play. `T
 - Vibration: `buzz()` in `fx.js`, only where the browser has it. No iPhone browser does, and Apple closed the known workaround in iOS 26.5.
 - Joystick: `stick()` in `hud.js` draws it (a knob on an up and down rail), `STICK` in `touch.js` has the distances.
 - Perks tab: `fillPerks` in `menus.js` writes How to play, Perks, with every number read from `data.js`.
+- Play online opens without the fighter page (`netLobby`): last fighter, or a random one for somebody who has never played. "Change fighter" there opens the four cards. An invitation link connects at once.
 - Invitations: one Share link button, `sendLink` in `online-match.js`. It opens the device's own sharing, or copies the link where there is none. `preview.jpg` is a picture of the game that chat apps show under the link.
 
 ## Feedback

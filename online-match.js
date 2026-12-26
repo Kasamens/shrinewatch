@@ -10,7 +10,11 @@ function netStep() { const L = net.lock, r = L.frame(netInput); for (const [f, h
   if (r === 'wait') { if (tally) tally.waits++; if (++net.wait % 6 === 0) L.flush(); } else net.wait = 0;
   netView(); return r === 'run' || r === 'over' || L.ev.length > 0; }
 function netSum(k, h) { if (net.sums[k] === undefined) net.sums[k] = h; else if (net.sums[k] !== h) netEnd('Out of step', 'The two games no longer matched, so the fight was stopped.'); }
-function netLobby() { ladder = T = null; typed = ''; nextCode = newCode(); sendRows(nextCode); show('online'); if (joinCode) openCode(joinCode); else netShow('choose'); }
+/* Play online opens at once, with the fighter played last. Somebody who has never played gets any of the four */
+function netLobby() { if (newcomer && !pick.known) { pick.a = ELEMENTS[Math.floor(Math.random() * 4)]; pick.known = true; save(); } ladder = T = null; typed = ''; nextCode = newCode(); sendRows(nextCode); show('online'); if (joinCode) openCode(joinCode); else netShow('choose'); }
+function netRows() { $('onHero').innerHTML = `${pic(pick.a)}${CLANS[pick.a].hero}<i>Change fighter</i>`; $('onRows').innerHTML = rows([ROW.arena()]); }
+/* back from choosing another fighter. If the friend came in the meantime, the fight starts now */
+function netHeroDone() { show('online'); if (net?.link.conn?.open) netHello(true); }
 const openCode = code => isRoomCode(code) ? roomOpen(code, false) : netOpen(code, false); // a match or a room, whichever the code belongs to
 function netShow(k, note) { $('onChoose').hidden = k !== 'choose'; $('onCode').hidden = k !== 'invite'; $('onNote').textContent = note || ''; $('typed').textContent = (typed + '______').slice(0, 6).split('').join(' '); $('join').disabled = typed.length < 6; }
 function netOpen(code, host) { netLeave(); const link = new Link(code, host, (k, d) => { if (net?.link === link) netHear(k, d); }); net = { room: room?.code, early: [], link, host, side: host ? 0 : 1, on: false, match: 0, theirs: null, meReady: false, sums: {}, wait: 0, friendPaused: false, halt: every(() => keepGoing(), 16) };
@@ -34,11 +38,11 @@ function netHello(ready) { net.meReady = ready; net.link.send({ t: 'hi', v: game
 function netTry() { if (!net.host || net.on || !net.meReady || !net.theirs?.ready || net.soon) return; const n = net; n.soon = setTimeout(() => { n.soon = 0; if (net !== n || !n.link.conn?.open || !n.meReady || !n.theirs?.ready) return;
   const d = { t: 'start', a: pick.a, b: n.theirs.el, arena: pick.arena, delay: n.link.delay(), match: n.match + 1, ...(statsOn() && n.theirs.stats && { id: statsId() }) }; // counted only if both players have match stats on
   n.link.send(d); netStart(d); }, 900); }
-function netStart(d) { net.match = d.match; net.els = [d.a, d.b]; net.arena = d.arena; net.on = true; net.statsId = statsOn() && /^[0-9a-z]{16}$/.test(d.id) ? d.id : null; net.meReady = false; net.theirs = null; net.friendPaused = false; const n = net, m = d.match;
+function netStart(d) { met(); net.match = d.match; net.els = [d.a, d.b]; net.arena = d.arena; net.on = true; net.statsId = statsOn() && /^[0-9a-z]{16}$/.test(d.id) ? d.id : null; net.meReady = false; net.theirs = null; net.friendPaused = false; const n = net, m = d.match;
   net.lock = new Rollback(d.delay, net.side, x => n.link.send({ ...x, n: m })); net.lock.sure = G => { statsStep(G); roomCertainFrame(net.lock, G); }; if (room) roomFightStarts(d); startMatch(); if (tally) tally.via = net.link.conn?.relay; for (const x of net.early || []) if (x.n === m) net.lock.get(x); net.early = []; }
 function netOver() { net.on = false; $('mp').textContent += net.theirs?.ready ? ' Your friend wants a rematch.' : ''; $('again').textContent = 'Rematch'; menuRows(); }
 function netAgain() { if (net.room) return roomReturn(); if (!net.link.conn?.open) { const { code, host } = net.link; show('online'); return netOpen(code, host); } $('mp').textContent = 'Waiting for your friend...'; netHello(true); }
-function netEnd(t, p) { if (!net) return; if (room) return roomFightBroke(t); const n = net; if (state === 'online') { netLeave(); sendRows(nextCode = newCode()); netShow('choose', t + '. ' + p); return; } statsEnd(t === 'Your friend left' ? 'left' : 'lost'); n.on = false; n.link.end(); n.link.conn = null; cut = null; if (state === 'over') $('mp').textContent = p; else { $('mt').textContent = t; $('mp').textContent = p; } $('again').textContent = n.room ? 'Back to the room' : n.host ? 'Invite again' : 'Join again'; show('over'); }
+function netEnd(t, p) { if (!net) return; if (room) return roomFightBroke(t); const n = net; if (state === 'online' || state === 'hero') { netLeave(); sendRows(nextCode = newCode()); netShow('choose', t + '. ' + p); return; } statsEnd(t === 'Your friend left' ? 'left' : 'lost'); n.on = false; n.link.end(); n.link.conn = null; cut = null; if (state === 'over') $('mp').textContent = p; else { $('mt').textContent = t; $('mp').textContent = p; } $('again').textContent = n.room ? 'Back to the room' : n.host ? 'Invite again' : 'Join again'; show('over'); }
 function netLeave() { if (!net) return; const n = net; net = null; n.halt(); clearTimeout(n.soon); n.link.end(); }
 function netNote() { const away = net.friendPaused && net.on, s = away ? 'Your friend paused the game' : net.wait > 40 ? 'Waiting for your friend...' : ''; if (!s || state !== 'fight') return; c.fillStyle = '#17141fd0'; c.fillRect(0, H / 2 - 44, W, 80); label(c, s, W / 2, H / 2 + 8, fit(s, 40), '#fff3d0', 'center'); }
 document.addEventListener('visibilitychange', () => net?.link.send({ t: 'away', on: document.hidden ? 1 : 0 }));
@@ -49,7 +53,8 @@ $('keypad').onclick = e => { const n = e.target.dataset.n; if (n) digit(n); };
 addEventListener('keydown', e => { if (state !== 'online' || $('onChoose').hidden || e.ctrlKey || e.metaKey) return; if (/^\d$/.test(e.key)) digit(e.key); else if (e.key === 'Backspace') digit('x'); });
 addEventListener('paste', e => { if (state !== 'online' || $('onChoose').hidden) return; const m = (e.clipboardData?.getData('text') || '').replace(/\s/g, '').match(/\d{6}/); if (m) { typed = m[0]; netShow('choose'); } });
 $('join').onclick = () => { if (typed.length === 6) openCode(typed); };
-$('onBack').onclick = () => { netLeave(); joinCode = ''; show('select'); };
+$('onBack').onclick = () => { netLeave(); joinCode = ''; show('title'); };
+$('onHero').onclick = () => { play('ui'); openHero(ELEMENTS); };
 /* ways to send the match link. The first press also opens the match, so the friend can join as soon as they tap it */
 const linkFor = code => location.href.split(/[?#]/)[0] + (isRoomCode(code) ? '?room=' : '?play=') + code, inviteWords = code => isRoomCode(code) ? 'Join my Shrinewatch room! Fight, or watch the others.' : 'Fight me in Shrinewatch!';
 let nextCode = newCode();
