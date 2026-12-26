@@ -10,11 +10,15 @@ const isRoomCode = code => code[0] === '0'; // match codes never start with 0, s
 const newRoomCode = () => '0' + newCode().slice(1);
 const RUN_FRAMES = 12;         // the fighter sends the record in pieces of a fifth of a second
 const WATCH = { start: 18, hurry: 60, jump: 240, rest: 24 }; // frames in hand: to begin with, to play at double speed, to skip ahead, and after skipping
-const OWNER_SILENT = 12000, OWNER_GONE = 120000, EMPTY_AFTER = 8000;
+const EMPTY_AFTER = 8000, NO_ANSWER = 12000, NOT_FOUND = 120000;
+const OWNER_QUIET = 6000;      // the owner speaks every 4 seconds, so something is wrong
+const OWNER_GONE = 10000;      // then the next member takes over (Kojo's choice)
+const NEXT_IN_LINE = 3000, HIDDEN_EXTRA = 8000; // later for the ones after that, and for a page nobody is looking at
+const ASLEEP = 3000;           // no tick for so long: the device was locked, or the page was put aside
 
 /* `room` and `watching` are declared in state.js.
    room:      code, me (my id), line (the connection to the relay), hub (only at the owner's), state (the newest from the owner),
-              heardAt, note, fight (number of the fight I am in or was in last), feed (the record I send), log (the record I receive),
+              heardAt, note, best (the newest owner I know), probe (see roomProbe), fight (number of the fight I am in or was in last), feed (the record I send), log (the record I receive),
               skipped (a fight I chose not to watch)
    watching:  n, els, arena, names, fight (the rules and the short presses), at (next run), presses and left (the run being played),
               frames (how many are in hand), waiting, idle */
@@ -65,9 +69,9 @@ function roomOpen(code, asOwner) {
 }
 
 /* This device now runs the room: from the start, or because the owner left. */
-function roomOwn(before = null) {
+function roomOwn(before = null, ownerLeft = false) {
   const mine = room;
-  room.hub = new RoomHub({ owner: room.me, version: gameVersion(), before, now: performance.now(), newMatchCode: newCode,
+  room.hub = new RoomHub({ owner: room.me, version: gameVersion(), before, ownerLeft, now: performance.now(), newMatchCode: newCode,
     send: message => {
       if (message.to !== mine.me) mine.line?.say('', JSON.stringify(message));
       if (!message.to || message.to === mine.me) queueMicrotask(() => { if (room === mine) roomHear(message); });
@@ -85,7 +89,8 @@ function roomConnect() {
     try { message = JSON.parse(text); } catch { return; }
     if (!message || typeof message !== 'object') return;
     mine.lineHeardAt = performance.now();
-    if (mine.hub) mine.hub.hear(message.id, message);
+    if (mine.hub && message.t === 'newer') { if (Number.isInteger(message.term) && typeof message.owner === 'string' && ownerBeats(message, mine.hub)) roomStepDown(message); }
+    else if (mine.hub) { mine.hadOthers = true; mine.probeGap = 0; mine.hub.hear(message.id, message); }
     else if (!message.to || message.to === mine.me) roomHear(message);
   }, () => { if (room === mine) { if (mine.hub) mine.hub.changed = true; roomHello(); } });
   room.line = line;
@@ -99,13 +104,15 @@ function roomSay(message) {
 
 function roomHello() {
   room.helloAt = performance.now();
-  if (myName) roomSay({ t: 'hello', r: ROOM_VERSION, v: gameVersion(), name: myName, el: pick.a });
+  room.saidHere = onRoomPage();
+  if (myName) roomSay({ t: 'hello', r: ROOM_VERSION, v: gameVersion(), name: myName, el: pick.a, here: room.saidHere });
 }
 
 function roomLeave() {
   if (!room) return;
-  const { hub, line, me, stop } = room;
-  if (hub) line?.say('', JSON.stringify({ t: 'bye' }));
+  const { hub, line, me, stop, probe } = room;
+  probe?.end();
+  if (hub) line?.say('', JSON.stringify({ t: 'bye', owner: me }));
   else line?.say('', JSON.stringify({ id: me, t: 'bye' }));
   room = watching = null;
   stop();
@@ -134,33 +141,88 @@ function roomTick() {
   if (!room) return;
   const now = performance.now();
   room.hub?.tick(now);
-  if (now - (room.helloAt || 0) > ROOM_TIMES.beat) roomHello();
+  if (now - (room.helloAt || 0) > ROOM_TIMES.beat || room.saidHere !== onRoomPage()) roomHello();
+  if (room.state?.slow) roomPage(); // the countdown
+
+  const awoke = Date.now() - (room.tickedAt || Date.now()) > ASLEEP;
+  room.tickedAt = Date.now();
+  if (awoke) { // this device slept, so the silence says nothing about the others
+    room.heardAt = room.lineHeardAt = now;
+    room.best = null;
+    if (room.hub) roomProbe();
+    room.line?.check();
+  }
 
   const silence = now - (room.hub ? room.lineHeardAt || now : room.heardAt);
   const alone = room.hub && room.hub.members.length < 2;
-  // A phone may keep a dead connection that looks alive, so after a silence a new one is made
-  if (!document.hidden && !alone && silence > OWNER_SILENT && now - room.renewedAt > OWNER_SILENT) roomConnect();
-  if (room.hub) return;
+  // A phone may keep a dead connection that looks alive. The relay answers a ping, so without an answer a new one is made
+  if (silence > OWNER_QUIET && !alone && !document.hidden) {
+    room.line?.check();
+    if (now - Math.max(room.line?.aliveAt || 0, room.renewedAt) > OWNER_QUIET) roomConnect();
+  }
+  if (room.hub) {
+    // Nobody speaks to me although others were here: perhaps they follow another owner by now
+    if (room.hadOthers && silence > OWNER_QUIET && now > (room.probeAt || 0)) {
+      room.probeGap = Math.min(60000, (room.probeGap || 5000) * 2);
+      room.probeAt = now + room.probeGap * (1 + Math.random() / 2);
+      roomProbe();
+    }
+    return;
+  }
+  if (roomTakesOver(silence, now)) return roomPassOn(false);
   if (roomEmpty()) roomPage();
-  if (state === 'room' && silence > OWNER_SILENT) {
-    room.note = room.state ? 'No word from the owner of the room. Still trying...' : 'No room with this code right now. Is it open on your friend\'s device? Still trying...';
+  if (state === 'room' && silence > (room.state ? OWNER_QUIET : NO_ANSWER)) {
+    room.note = room.state ? 'No word from the owner of the room. Somebody else takes over in a moment.' : 'No room with this code right now. Is it open on your friend\'s device? Still trying...';
     if (roomEmpty()) room.note = 'Nobody is in this room any more. You can open it again.';
     roomPage();
   }
-  if (silence > OWNER_GONE && !net?.on) roomQuit(room.state ? 'The room was closed.' : 'That room was not found.');
+  if (silence > NOT_FOUND && !room.state && !net?.on) roomQuit('That room was not found.');
+}
+
+/* The owner fell silent. Members take over in the order in which they came, a few seconds apart, in case the first ones are
+   gone too. Only somebody whose own connection works may do it, or a member in a tunnel would think everyone else had left. */
+function roomTakesOver(silence, now) {
+  if (!room.state || !myName) return false;
+  const others = room.state.members.filter(m => m.id !== room.state.owner), place = others.findIndex(m => m.id === room.me);
+  const patience = OWNER_GONE + (place < 0 ? others.length : place) * NEXT_IN_LINE + (document.hidden ? HIDDEN_EXTRA : 0);
+  return silence > patience && !!room.line?.up && now - room.line.upAt > ROOM_TIMES.beat + 1000 && now - room.line.aliveAt < 2000;
+}
+
+/* An owner hears only members. To find out if there is another owner, listen on the members' side for a moment. */
+function roomProbe() {
+  const mine = room;
+  mine.probe?.end();
+  const probe = mine.probe = new RoomLine(`${relayURL(true)}/room/${mine.code}?side=g`, text => {
+    let message;
+    try { message = JSON.parse(text); } catch { return; }
+    if (room === mine && mine.hub && message?.t === 'room' && message.owner !== mine.me && validState(message) && ownerBeats(message, mine.hub)) roomStepDown(message);
+  }, () => { });
+  setTimeout(() => { probe.end(); if (mine.probe === probe) mine.probe = null; }, ROOM_TIMES.beat + 2000);
+}
+
+/* Another member took over while I was away: from here on I am a member like any other. */
+function roomStepDown(message) {
+  room.hub = null;
+  room.best = null;
+  room.heardAt = performance.now();
+  room.probe?.end();
+  room.probe = null;
+  if (message.t === 'room') roomHear(message);
+  roomConnect();
 }
 
 /* I was here before, and nobody answers now: everyone else has left too. */
 const roomEmpty = () => room.back && !room.hub && !room.state && performance.now() - room.openedAt > EMPTY_AFTER;
 
-/* The owner left: the member who has been there longest carries on under the same code. */
-function roomPassOn() {
+/* The owner left or fell silent: another member carries on under the same code. */
+function roomPassOn(said = true) {
   const before = room.state;
   if (!before) return;
   const next = before.members.find(m => m.id !== before.owner);
-  room.heardAt = performance.now();
-  if (next?.id !== room.me) return; // our hellos reach the new owner as soon as they are there
-  roomOwn(before);
+  if (said) room.heardAt = performance.now();
+  if (said && next?.id !== room.me) return; // our hellos reach the new owner as soon as they are there
+  room.note = '';
+  roomOwn(before, said);
   room.lineHeardAt = performance.now();
   roomConnect();
   roomHello();
@@ -171,11 +233,20 @@ function roomPassOn() {
 
 const REFUSED = { version: 'This room uses another version of the game. Everyone reload the page, then try again.', full: `This room is full. It holds ${ROOM_SIZE} people.` };
 
-const validState = s => Array.isArray(s.members) && s.members.length <= ROOM_SIZE && Array.isArray(s.line)
+const validState = s => wholeNumber(s.term, 1, 1e9) && typeof s.owner === 'string' && READY_WAITS.includes(s.wait) && Array.isArray(s.members) && s.members.length <= ROOM_SIZE && Array.isArray(s.line)
   && s.members.every(m => m && typeof m.id === 'string' && okEl(m.el))
+  && (!s.slow || typeof s.slow.id === 'string' && Number.isFinite(s.slow.left))
   && (!s.match || wholeNumber(s.match.n, 1, 1e9) && /^\d{6}$/.test(s.match.code) && (!s.match.begun || s.match.begun.els?.length === 2 && s.match.begun.els.every(okEl) && wholeNumber(s.match.begun.arena, 0, 2)));
 
 function roomHear(message) {
+  if (message.t === 'room' && validState(message)) {
+    if (room.best && ownerBeats(room.best, message)) { // an owner who slept and does not know yet
+      if (!room.hub) roomSay({ t: 'newer', term: room.best.term, owner: room.best.owner });
+      return;
+    }
+    room.best = { term: message.term, owner: message.owner };
+  }
+  if (message.t === 'bye' && room.state && message.owner !== room.state.owner) return;
   room.heardAt = performance.now();
   if (message.t === 'no') return roomQuit(REFUSED[message.why] || 'You could not join this room.');
   if (message.t === 'bye') return roomPassOn();
@@ -183,6 +254,7 @@ function roomHear(message) {
   if (message.t !== 'room' || !validState(message)) return;
   for (const m of message.members) m.name = cleanName(m.name) || 'Guest';
   room.state = message;
+  room.slowUntil = message.slow ? performance.now() + message.slow.left : 0;
   room.note = '';
   roomChanged();
 }
@@ -231,11 +303,11 @@ function roomCertainFrame(rollback, G) {
   const presses = rollback.mine[rollback.s] * 200 + rollback.theirs[rollback.s], newest = feed.runs.at(-1);
   if (presses === feed.presses) newest[1]++; else { feed.runs.push([presses, 1]); feed.presses = presses; }
   if (++feed.frames % RUN_FRAMES && G.over === null) return;
-  feed.presses = null; // what has been sent stays as it is, so the next frame starts a new run
   roomFeed();
 }
 
 function roomFeed() {
+  room.feed.presses = null; // what has been sent stays as it is, so the next frame starts a new run
   const { n, runs } = room.feed;
   while (room.feed.sent < runs.length) {
     const from = room.feed.sent, piece = runs.slice(from, from + RUNS_PER_MESSAGE);
@@ -388,6 +460,24 @@ function roomNames() {
 
 /* ---------- the room's page ---------- */
 
+/* Chosen on the page with all four fighters (menus.js). It counts from the next fight on. */
+function roomFighter(el) {
+  pick.a = el;
+  save();
+  roomHello();
+  show('room');
+  roomChanged();
+}
+
+/* Is the room's page in front of me? The countdown for "Ready" waits until it is. */
+const onRoomPage = () => state === 'room' && $('nick').hidden && !document.hidden;
+
+/* Who has to press "Ready" now, and in how many seconds. */
+function roomCountdown() {
+  const slow = room.state?.slow;
+  return slow && { id: slow.id, seconds: Math.max(0, Math.ceil((room.slowUntil - performance.now()) / 1000)) };
+}
+
 /* What the two buttons at the bottom right do now: [action, label, disabled]. */
 function roomButtons() {
   const { state: S, me } = room, place = S?.line.indexOf(me) ?? -1, watchable = S?.match?.begun && S.match.a !== me && S.match.b !== me;
@@ -412,6 +502,9 @@ function roomNews() {
     : `${cleanName(last.names[last.winner])} beat ${cleanName(last.names[1 - last.winner])}${last.score ? ` ${last.score[last.winner]} to ${last.score[1 - last.winner]}` : ''}. `;
   if (S.members.length < 2) return 'Send your friends the link, then come back and keep this page open.';
   if (line.length < 2) return ended + 'A fight needs two people who are not AFK.';
+  const countdown = roomCountdown();
+  if (countdown?.id === room.me) return `Your turn! Press Ready within ${countdown.seconds} s, or you go AFK.`;
+  if (countdown) return `Waiting for ${name(countdown.id)}: ${countdown.seconds} s.`;
   return `${ended}Next: ${name(line[0])} v ${name(line[1])}. It starts when both are ready.`;
 }
 
@@ -436,7 +529,12 @@ function roomPage() {
     row.append(name, status);
     return row;
   }));
-  const html = rows([['Fighter', 'a', heroes(), pick.a], ROW.arena()]);
+  $('roomHero').querySelector('canvas').dataset.el = pick.a;
+  $('roomHero').querySelector('b').textContent = CLANS[pick.a].hero;
+  $('roomHero').style.setProperty('--c', EC[pick.a][1]);
+  const waitName = 'Ready within', owner = room.hub, wait = S?.wait;
+  const html = rows([ROW.arena(), owner && wait && [waitName, 'roomWait', READY_WAITS.map(n => [n, n + ' s']), wait]])
+    + (!owner && wait ? `<div><b>${waitName}</b><i>${wait} s, set by the owner</i></div>` : '');
   if ($('roomRows').dataset.html !== html) { $('roomRows').innerHTML = html; $('roomRows').dataset.html = html; }
   const [second, main] = roomButtons();
   for (const [button, use] of [[$('roomSecond'), second], [$('roomMain'), main]]) {
@@ -465,6 +563,7 @@ $('nickBack').onclick = () => myName ? show('room') : roomQuit();
 $('nickText').maxLength = NAME_LENGTH;
 $('nickText').onkeydown = event => { if (event.key === 'Enter') setName(); };
 $('returnRoom').onclick = roomReturn;
+$('roomHero').onclick = () => { play('ui'); openHero(ELEMENTS); };
 $('openRoom').onclick = () => roomOpen(newRoomCode(), true);
 $('roomSend').onclick = event => { const button = event.target.closest('[data-send]'); if (button) sendLink(button); };
 

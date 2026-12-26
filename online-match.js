@@ -51,18 +51,16 @@ addEventListener('paste', e => { if (state !== 'online' || $('onChoose').hidden)
 $('join').onclick = () => { if (typed.length === 6) openCode(typed); };
 $('onBack').onclick = () => { netLeave(); joinCode = ''; show('select'); };
 /* ways to send the match link. The first press also opens the match, so the friend can join as soon as they tap it */
-const linkFor = code => location.href.split(/[?#]/)[0] + (isRoomCode(code) ? '?room=' : '?play=') + code, inviteWords = code => isRoomCode(code) ? 'Join my Shrinewatch room! Fight, or watch the others.' : 'Fight me in Shrinewatch!', inviteText = code => `${inviteWords(code)} Tap to join: ${linkFor(code)}`;
-const SEND = [['whatsapp', 'WhatsApp'], touch && ['sms', 'Messages'], touch && navigator.share ? ['more', 'More'] : ['copy', 'Copy the link']].filter(Boolean);
+const linkFor = code => location.href.split(/[?#]/)[0] + (isRoomCode(code) ? '?room=' : '?play=') + code, inviteWords = code => isRoomCode(code) ? 'Join my Shrinewatch room! Fight, or watch the others.' : 'Fight me in Shrinewatch!';
 let nextCode = newCode();
-const sendButtons = code => SEND.map(([k, name]) => `<button data-send="${k}" data-code="${code}">${name}</button>`).join('');
+const sendButtons = code => `<button data-send data-code="${code}">Share link</button>`;
 function sendRows(code) { document.querySelectorAll('.send').forEach(q => { q.innerHTML = sendButtons(code); }); }
 sendRows(nextCode);
-async function sendLink(b) { const { send, code } = b.dataset, url = linkFor(code), text = encodeURIComponent(inviteText(code));
-  if (send === 'whatsapp') window.open('https://wa.me/?text=' + text, '_blank', 'noopener'); // a new tab, so that the game stays open behind it
-  if (send === 'sms') location.href = 'sms:?&body=' + text;
-  const shared = send === 'more' && navigator.share({ title: 'Shrinewatch', text: inviteWords(code), url }), copied = send === 'copy' && navigator.clipboard.writeText(url);
-  if (!isRoomCode(code) && net?.link.code !== code) netOpen(code, true);
-  if (shared) shared.catch(() => { });
-  if (send === 'copy') { const now = isRoomCode(code) ? b : document.querySelector('#onCode [data-send=copy]'); try { await copied; now.textContent = 'Link copied'; setTimeout(() => { now.textContent = 'Copy the link'; }, 2500); } catch { $(room ? 'roomNews' : 'onNote').textContent = url; } } }
+/* opens the device's own choice of apps; a browser without one copies the link */
+async function sendLink(b) { const { code } = b.dataset, url = linkFor(code), forRoom = isRoomCode(code);
+  const copy = async () => { try { await navigator.clipboard.writeText(url); const now = forRoom ? b : document.querySelector('#onCode [data-send]'); now.textContent = 'Link copied'; setTimeout(() => { now.textContent = 'Share link'; }, 2500); } catch { $(forRoom ? 'roomNews' : 'onNote').textContent = url; } };
+  const done = navigator.share ? navigator.share({ title: 'Shrinewatch', text: inviteWords(code), url }).catch(e => e.name === 'AbortError' ? null : copy()) : copy(); // before anything else, because browsers only allow it right after the tap
+  if (!forRoom && net?.link.code !== code) netOpen(code, true);
+  await done; }
 $('online').addEventListener('click', e => { const b = e.target.closest('[data-send]'); if (b) sendLink(b); });
 if (online) document.querySelector('[data-mode=online]').hidden = false;

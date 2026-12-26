@@ -20,9 +20,10 @@ const relayURL = own => own ? window.SCHREINWACHT_OWN_RELAY ?? OWN_RELAY.url : w
 class RoomLine { // our own relay, used like Mqtt below
   constructor(url, hear, ready) { Object.assign(this, { url, hear, ready, dead: false, tries: 0 }); this.connect(); this.timer = setInterval(() => { if (this.up) this.ws.send('ping'); }, 25000); }
   connect() { if (this.dead) return; let ws; try { ws = this.ws = new WebSocket(this.url); } catch { return; }
-    ws.onopen = () => { this.up = true; this.tries = 0; this.ready(); }; ws.onmessage = e => { if (e.data !== 'pong') this.hear(e.data); };
+    ws.onopen = () => { this.up = true; this.tries = 0; this.upAt = this.aliveAt = performance.now(); this.ready(); }; ws.onmessage = e => { this.aliveAt = performance.now(); if (e.data !== 'pong') this.hear(e.data); };
     ws.onclose = () => { if (this.ws !== ws) return; this.up = false; clearTimeout(this.retry); if (!this.dead) this.retry = setTimeout(() => this.connect(), Math.min(30000, 1000 * 2 ** this.tries++)); }; }
   say(topic, text) { if (this.up) this.ws.send(text); }
+  check() { if (this.up) this.ws.send('ping'); } // the answer moves aliveAt on
   end() { this.dead = true; clearInterval(this.timer); clearTimeout(this.retry); const ws = this.ws; setTimeout(() => ws?.close(), 400); }
 }
 class Mqtt { // hear(text)

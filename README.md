@@ -90,7 +90,7 @@ Hidden since 26 Dec 2026, not removed: Kojo expects it to get the least play. `T
 - Vibration: `buzz()` in `fx.js`, only where the browser has it. No iPhone browser does, and Apple closed the known workaround in iOS 26.5.
 - Joystick: `stick()` in `hud.js` draws it (a knob on an up and down rail), `STICK` in `touch.js` has the distances.
 - Perks tab: `fillPerks` in `menus.js` writes How to play, Perks, with every number read from `data.js`.
-- Invitations: `SEND` and `sendLink` in `online-match.js`. `preview.jpg` is a picture of the game that chat apps show under the link.
+- Invitations: one Share link button, `sendLink` in `online-match.js`. It opens the device's own sharing, or copies the link where there is none. `preview.jpg` is a picture of the game that chat apps show under the link.
 
 ## Feedback
 
@@ -108,7 +108,7 @@ Hidden since 26 Dec 2026, not removed: Kojo expects it to get the least play. `T
 
 ## Rooms
 
-Website only. Up to five people under one code, which starts with 0 (match codes never do), or a link (`?room=012345`). The first two in line fight, the winner stays, the loser goes to the end, everyone else watches. The AFK switch takes somebody out of the line; whoever keeps a ready opponent waiting for 30 seconds while others are in line is set to AFK. Room messages go only over our own relay, with the owner on the host's side; the relay needed no change. It allows 6 connections per code, so `ROOM_SIZE` is 5 and one stays free for reconnecting; a bigger room needs `MAX_PLAYERS` in the relay raised first.
+Website only. Up to five people under one code, which starts with 0 (match codes never do), or a link (`?room=012345`). The first two in line fight, the winner stays, the loser goes to the end, everyone else watches. The AFK switch takes somebody out of the line; whoever keeps a ready opponent waiting while others are in line is set to AFK, after 5 seconds on the room's page (with a countdown; the owner can choose 5, 10, 20 or 30) or 30 seconds elsewhere. The fighter is changed on the page for the first fight (`openHero`). If the owner falls silent for 10 seconds, the next member takes over (`roomTakesOver` in `room.js`). Every new owner has a higher `term`; everyone follows the highest, and an old owner who comes back steps down to a normal member (`roomStepDown`). Room messages go only over our own relay, with the owner on the host's side; the relay needed no change. It allows 6 connections per code, so `ROOM_SIZE` is 5 and one stays free for reconnecting; a bigger room needs `MAX_PLAYERS` in the relay raised first.
 
 A fight in a room is a normal online match with a code of its own. Its first fighter also sends the certain presses of both to the owner, who passes them on, about five messages a second. Watchers replay them with `sim.js` about half a second behind, so a watcher sees exactly the same fight, and somebody who comes late gets the record from the beginning and skips ahead. When the owner leaves, the member who has been there longest takes over (`roomPassOn`). A page that comes back after the phone put it aside, or is reloaded, returns to its room by itself (`esRoom` in the session storage), and the online page offers the way back to the last room. While the owner's phone is locked or in another app, the room and the watching stand still, but a fight between two others goes on.
 

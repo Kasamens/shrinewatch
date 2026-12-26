@@ -21,25 +21,34 @@ const ROOM_TIMES = {
   goneInFight: 120 * SECONDS,
   connect: 45 * SECONDS,      // for two fighters to find each other
   broken: 3 * SECONDS,        // one fighter lost the other: does the other one still have a result?
-  skip: 30 * SECONDS,         // the opponent is ready, others are waiting: then you are set to AFK
+  skipElsewhere: 30 * SECONDS, // see READY_WAITS, while you still read a result, choose a fighter or have another app open
 };
+
+// The opponent is ready and others are waiting: after so many seconds on the room's page you are set to AFK. The owner chooses
+const READY_WAITS = [5, 10, 20, 30];
+
+/* Each new owner counts one higher. If two devices ever think they own the room, everyone follows the higher one. */
+const ownerBeats = (x, y) => x.term > y.term || x.term === y.term && x.owner < y.owner;
 
 const cleanName = text => String(text ?? '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, NAME_LENGTH);
 const wholeNumber = (value, from, to) => Number.isInteger(value) && value >= from && value <= to;
 
 class RoomHub {
   /* send(message) goes to everyone in the room, or to one member if it has a `to`.
-     before: the last known state, when this member takes over from an owner who left. */
-  constructor({ owner, version, send, newMatchCode, now, before = null }) {
+     before: the last known state, when this member takes over from another owner.
+     ownerLeft: that owner said goodbye. Otherwise they only fell silent, and stay in the room like any silent member. */
+  constructor({ owner, version, send, newMatchCode, now, before = null, ownerLeft = false }) {
     Object.assign(this, { owner, version, send, newMatchCode, now });
-    this.members = (before?.members || []).filter(m => m.id !== before.owner).map(m => ({ ...m, seen: now }));
+    this.term = (before?.term || 0) + 1;
+    this.wait = before?.wait || READY_WAITS[0];
+    this.members = (before?.members || []).filter(m => !ownerLeft || m.id !== before.owner).map(m => ({ ...m, seen: now }));
     this.line = (before?.line || []).filter(id => this.member(id));
     this.match = before?.match ? { ...before.match, since: now, brokenAt: 0 } : null;
     this.count = before?.count || 0;  // fights so far, the number of the newest
     this.last = before?.last || null; // the newest result
     this.log = [];                    // after a takeover the fighter sends it again, see `length` in state()
     this.oldWins = {};                // of members who left, in case they come back
-    this.slow = null;                 // who keeps the others waiting
+    this.slow = null;                 // who keeps the others waiting: id, since, and hereSince on the room's page
     this.changed = true;
     this.sentAt = -Infinity;
     if (this.match && !(this.member(this.match.a) && this.member(this.match.b))) this.fighterGone(before.owner);
@@ -49,9 +58,10 @@ class RoomHub {
   fights(id) { return !!this.match && (this.match.a === id || this.match.b === id); }
 
   state() {
-    const { a, b, n, names, code, begun } = this.match || {};
+    const { a, b, n, names, code, begun } = this.match || {}, { id, hereSince } = this.slow || {};
     return {
-      t: 'room', r: ROOM_VERSION, owner: this.owner, count: this.count, last: this.last, line: this.line,
+      t: 'room', r: ROOM_VERSION, owner: this.owner, term: this.term, wait: this.wait, count: this.count, last: this.last, line: this.line,
+      slow: hereSince == null ? null : { id, left: Math.max(0, hereSince + this.wait * SECONDS - this.now) },
       members: this.members.map(({ id, name, el, ready, wins }) => ({ id, name, el, ready, wins })),
       match: this.match && { a, b, n, names, code, begun, length: this.log.length },
     };
@@ -69,6 +79,7 @@ class RoomHub {
 
     switch (message.t) {
       case 'bye': return this.remove(id);
+      case 'wait': if (id === this.owner && READY_WAITS.includes(message.seconds)) { this.wait = message.seconds; this.changed = true; } return;
       case 'line': return this.setLine(member, !!message.on);
       case 'ready': member.ready = !!message.on && this.line.includes(id); this.changed = true; return;
       case 'log': if (this.match && message.n === this.match.n) this.sendLog(id, message.from); return;
@@ -90,6 +101,7 @@ class RoomHub {
       this.changed = true;
     }
     member.seen = this.now;
+    member.here = !!message.here;
     const name = cleanName(message.name) || 'Guest', el = ELEMENTS.includes(message.el) ? message.el : member.el;
     if (name !== member.name || el !== member.el) this.changed = true;
     member.name = name;
@@ -119,19 +131,29 @@ class RoomHub {
 
   startIfReady() {
     const [a, b] = this.line.map(id => this.member(id));
-    if (this.match || !b) return;
+    if (this.match || !b) { this.slow = null; return; }
     if (a.ready && b.ready) {
       this.count++;
       this.match = { n: this.count, a: a.id, b: b.id, names: [a.name, b.name], code: this.newMatchCode(), begun: null, since: this.now, brokenAt: 0 };
       this.log = [];
+      this.slow = null;
       this.changed = true;
       return;
     }
     // One is ready and the other is not. If somebody else would like to play, the turn passes on after a while
-    const slow = a.ready ? b.id : b.ready ? a.id : null;
-    if (slow !== this.slow?.id) this.slow = slow && { id: slow, since: this.now };
-    else if (slow && this.line.length > 2 && this.now - this.slow.since > ROOM_TIMES.skip) {
-      this.setLine(this.member(slow), false); // probably away. The AFK button brings them back
+    const late = this.line.length < 3 ? null : a.ready ? b : b.ready ? a : null;
+    if (late?.id !== this.slow?.id) {
+      this.slow = late && { id: late.id, since: this.now, hereSince: null };
+      this.changed = true;
+    }
+    if (!late) return;
+    const { slow } = this;
+    if (late.here !== (slow.hereSince !== null)) {
+      slow.hereSince = late.here ? this.now : null;
+      this.changed = true;
+    }
+    if (late.here ? this.now - slow.hereSince > this.wait * SECONDS : this.now - slow.since > ROOM_TIMES.skipElsewhere) {
+      this.setLine(late, false); // probably away. The AFK button brings them back
       this.slow = null;
     }
   }
@@ -201,4 +223,4 @@ class RoomHub {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { RoomHub, cleanName, ROOM_SIZE, ROOM_VERSION };
+if (typeof module !== 'undefined') module.exports = { RoomHub, ownerBeats, cleanName, ROOM_SIZE, ROOM_VERSION };

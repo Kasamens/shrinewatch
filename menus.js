@@ -20,12 +20,12 @@ function menuSelect() { const m = pick.mode, two = m === 'two'; [$('selTitle').t
   $('opts').innerHTML = rows([m === 'cpu' && ROW.level(), m === 'train' && ROW.guide(), m !== 'arcade' && !(m === 'online' && joinCode) && ROW.arena()]); drawCards(); }
 /* a new player's choice before the first fight: all four next to each other, one tap and it starts. The order is new each time, so that no fighter gains from its place */
 let line = [], lineAt = 0;
-function openHero() { line = ELEMENTS.map(e => [Math.random(), e]).sort((a, b) => a[0] - b[0]).map(x => x[1]); lineAt = performance.now(); show('hero'); }
-function menuHero() { $('heroes').innerHTML = line.map(e => { const f = CLANS[e]; return `<button data-hero="${e}" style="--c:${EC[e][1]}"><span><canvas data-el="${e}"></canvas></span><b>${f.hero}</b><u>${pic(e)}${f.name}</u><i><em>${f.perk}.</em> ${f.text}</i></button>`; }).join(''); drawCards(); }
+function openHero(order) { line = Array.isArray(order) ? order : ELEMENTS.map(e => [Math.random(), e]).sort((a, b) => a[0] - b[0]).map(x => x[1]); lineAt = performance.now(); show('hero'); }
+function menuHero() { $('heroes').innerHTML = line.map(e => { const f = CLANS[e]; return `<button data-hero="${e}"${room ? ` aria-pressed="${e === pick.a}"` : ''} style="--c:${EC[e][1]}"><span><canvas data-el="${e}"></canvas></span><b>${f.hero}</b><u>${pic(e)}${f.name}</u><i><em>${f.perk}.</em> ${f.text}</i></button>`; }).join(''); drawCards(); }
 /* the rival is any of the other three, so that new players don't all learn the game by beating the same one */
 $('heroes').onclick = e => { const el = e.target.closest('[data-hero]')?.dataset.hero; if (!el || performance.now() - lineAt < 350) return; // the second half of a double tap on the button before
-  play('ui'); const others = ELEMENTS.filter(x => x !== el); pick.a = el; pick.b = others[Math.floor(Math.random() * others.length)]; save(); startFirst(); };
-function drawCards() { if (imagesLeft) return; document.querySelectorAll('.panel:not([hidden]) :is(#sides, #heroes) canvas').forEach(q => { const w = q.clientWidth, h = q.clientHeight; if (!w || !h) return; if (q.width !== w || q.height !== h) { q.width = w; q.height = h; }
+  play('ui'); if (room) return roomFighter(el); const others = ELEMENTS.filter(x => x !== el); pick.a = el; pick.b = others[Math.floor(Math.random() * others.length)]; save(); startFirst(); };
+function drawCards() { if (imagesLeft) return; document.querySelectorAll('.panel:not([hidden]) :is(#sides, #heroes, #roomHero) canvas').forEach(q => { const w = q.clientWidth, h = q.clientHeight; if (!w || !h) return; if (q.width !== w || q.height !== h) { q.width = w; q.height = h; }
   const x = q.getContext('2d'), b = q.dataset.side === 'b', e = q.dataset.el || pick[q.dataset.side], A = SPR[e].throw, n = tick / 6 % (A.length + 22), still = n >= A.length; x.imageSmoothingEnabled = false; x.clearRect(0, 0, w, h); frame(x, e, still ? 'idle' : 'throw', still ? tick / 8 % SPR[e].idle.length : n, w * (q.dataset.el ? .5 : b ? .54 : .46), h - 10, q.dataset.el ? Math.max(1, Math.floor(Math.min(h / 52, w / 54) * 2) / 2) : Math.max(2, Math.round(Math.min(h / 62, w / 46))), b); }); }
 
 /* the rows of the page that is open now */
@@ -39,7 +39,7 @@ function menuRows() {
 }
 function choose(k, v) { play('ui');
   if (k === 'sound') { setMute(v === '0'); muteText(); } else if (k === 'stats') setStats(v === '1');
-  else if (k in ROW) pick[k] = +v; else if (k === 'a' || k === 'b') pick[k] = v; else trainSet(k, v);
+  else if (k === 'roomWait') roomSay({ t: 'wait', seconds: +v }); else if (k in ROW) pick[k] = +v; else if (k === 'a' || k === 'b') pick[k] = v; else trainSet(k, v);
   save(); if (k === 'buzz') buzz(40); if (k === 'arena') { arena = AK[pick.arena]; paintArena(); }
   if (k === 'pads') { clearInput(); size(); }
   if (T && state === 'pause') { if (k === 'a' || k === 'b') { statsEnd('quit'); startRound(); statsStart(); } said = ''; coach(); render(); }
@@ -51,7 +51,7 @@ $('stage').addEventListener('click', e => { const b = e.target.closest('[data-se
 let from = 'title'; const link = (id, to) => $(id).onclick = () => { from = state; show(to); };
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { pick.mode = b.dataset.mode; save(); show('select'); });
 document.querySelector('[data-mode=two]').hidden = !TWO_PLAYERS; if (touch) $('twoHint').textContent = 'One screen';
-link('howBtn', 'how'); link('setBtn', 'settings'); link('privacyBtn', 'privacy'); link('howBack', 'title'); link('back', 'title'); link('heroBack', 'title'); link('setBack', 'title'); $('privacyBack').onclick = () => show(from === 'title' ? 'title' : 'settings');
+link('howBtn', 'how'); link('setBtn', 'settings'); link('privacyBtn', 'privacy'); link('howBack', 'title'); link('back', 'title'); $('heroBack').onclick = () => { if (!room) return show('title'); show('room'); roomChanged(); }; link('setBack', 'title'); $('privacyBack').onclick = () => show(from === 'title' ? 'title' : 'settings');
 $('privacyLine').hidden = !statsURL;
 $('firstBtn').onclick = openHero;
 $('go').onclick = () => { met(); if (pick.mode === 'online') return netLobby(); if (pick.mode === 'train' && pick.guide === 1) return startFirst(); T = pick.mode === 'train' ? newTraining(GUIDE[pick.guide]) : null; ladder = pick.mode === 'arcade' ? newLadder() : null; inRow = 0; startMatch(); };
