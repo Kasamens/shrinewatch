@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Shrinewatch has moved</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Shrinewatch now lives at shrinewatch.com.">
+<meta property="og:title" content="Shrinewatch"><meta property="og:image" content="https://shrinewatch.com/preview.jpg"><meta property="og:url" content="https://shrinewatch.com/">
+<link rel="canonical" href="https://shrinewatch.com/">
+<script>
+/* Sends everybody on to the new address, with the code of an invitation and the settings saved in this browser (moved.js there checks them). */
+var to = 'https://shrinewatch.com/', code = location.search.match(/[?&](play|room)=(\d{6})\b/), x = {};
+if (code) to += '?' + code[1] + '=' + code[2];
+try { ['esMet', 'esMute', 'shrineStats', 'esThrows', 'esUlts', 'esAsk', 'esName', 'esPick2'].forEach(function (k) { var v = localStorage.getItem(k); if (v !== null) x[k] = v; }); } catch (e) { }
+if (Object.keys(x).length) to += '#moved=' + encodeURIComponent(JSON.stringify(x));
+/* the copy for playing offline at the old address is no longer needed; never wait long for that */
+var gone = false, go = function () { if (!gone) { gone = true; location.replace(to); } };
+setTimeout(go, 1500);
+try { Promise.all([caches.keys().then(function (all) { return Promise.all(all.filter(function (n) { return n.indexOf('shrinewatch-') === 0; }).map(function (n) { return caches.delete(n); })); }), navigator.serviceWorker.getRegistrations().then(function (all) { return Promise.all(all.filter(function (r) { return r.scope.indexOf('/shrinewatch/') > 0; }).map(function (r) { return r.unregister(); })); })]).then(go, go); } catch (e) { go(); }
+</script>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:12px;text-align:center;background:#17141f;color:#fff3d0;font:20px/1.4 system-ui,sans-serif;padding:16px}a{color:#ffb84d}</style>
+</head><body><h1>Shrinewatch has moved</h1><p>The game is now at <a href="https://shrinewatch.com/">shrinewatch.com</a>.</p></body></html>
