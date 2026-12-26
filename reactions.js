@@ -32,7 +32,7 @@ function react(e) {
   if (e.k === 'shrine') { const x = sx(e.i), big = e.dmg > 11, yy = LY[e.lane] - 82; hum('shrine', big ? .8 : .5, e.rate > 1 ? .8 : e.rate < 1 ? 1.3 : 1); quake(2 + e.dmg * .35); if (big) freeze = Math.max(freeze, 4);
     if (e.combo && g.ev.find(q => q.k === 'shrine' && q.combo && q.i === e.i && q.lane === e.lane) === e) { burstOn(e.combo, x, LY[e.lane], dir); quake(16); if (!demo()) layer(landing(e.combo)); if (isHuman(e.i)) buzz(80); }
     if (!e.combo) impact(e.el, x + dir * 22, yy, 2.2 + e.dmg * .06, !e.i); for (let i = 0; i < 2 + e.dmg / 5; i++) chunk(x, yy, g.s[e.i][e.lane].el);
-    if (T && !demo()) floatText(x + dir * 40, yy - 30, `${Math.round(e.dmg)} damage`, '#fff3d0', 22);
+    if (T && !demo() || guideOn() && guidePage().damage) floatText(x + dir * 40, yy - 30, `${Math.round(e.dmg)} damage`, '#fff3d0', 22);
     if (e.rate !== 1) floatText(x + dir * 40, yy - 56, e.rate > 1 ? 'Weak spot!' : 'Resisted', e.rate > 1 ? '#ffd25a' : '#c9c4d4', e.rate > 1 ? 26 : 22); }
   if (e.k === 'fall') { const x = sx(e.i), yy = LY[e.lane] - 70; hum('fall', 1); quake(20); freeze = 14; if (!demo()) slow = g.over !== null ? 75 : net?.on || watching ? 0 : 39; buzz(isHuman(e.i) ? [90, 40, 140] : [50, 30, 90]); anim('explosion', x, yy, 4.5, 0, 6, 5); for (let i = 0; i < 14; i++) { chunk(x + rand(-30, 30), yy, g.s[e.i][e.lane].el, 13); chunk(x + rand(-60, 100) * dir, LY[e.lane], null, 9); } floatText(x + dir * 100, LY[e.lane] - 110, 'Shrine broken', '#ff8a5a', 32); }
   if (e.k === 'shift') { shiftFlash = 1; hum('shift', .6); for (const i of [0, 1]) for (const l of liveLanes(g)) spark(sx(i), LY[l] - 82, EC[g.s[i][l].el][2], 14, 7); }

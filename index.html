@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="fonts/fonts.css?v=0b26fb7a">
-<link rel="stylesheet" href="style.css?v=27b18483">
+<link rel="stylesheet" href="style.css?v=5f4f3f53">
 </head><body>
 <main id="stage">
   <canvas id="cv" role="img" aria-label="The arena: two fighters on three stone ledges, each guarding three crystal shrines"></canvas>
@@ -80,29 +80,16 @@
   </section>
 
   <section id="how" class="panel page" hidden>
-    <header><h2>How to play</h2><div id="tabs"><button data-tab="0">Basics</button><button data-tab="1">Fighting</button><button data-tab="2">Ultimates</button><button data-tab="3">Perks</button><button data-tab="4">Controls</button></div></header>
+    <header><h2>How to play</h2><div id="tabs"><button data-tab="0">Basics</button><button data-tab="1">Advanced</button><i></i><button data-tab="2">Ultimates</button><button data-tab="3">Perks</button><button data-tab="4">Controls</button></div></header>
     <div class="body">
-      <div class="tab two"><table id="beats"></table><ul>
-        <li><b>Goal.</b> Break two of your rival's three shrines to win the round.</li>
-        <li><b>Clash.</b> Each element beats one and loses to one, and the winner flies on. The same element cancels out, but a charged throw beats a normal one. Other pairs work the same way.</li>
-        <li><b>Weak spots.</b> A shrine's colour and icon show its element. The one it loses to does 50% more damage, its own does half.</li>
-        <li><b>Shift.</b> Shrines change element every 25 seconds.</li></ul></div>
-      <div class="tab" hidden><ul class="cols">
-        <li><b>Energy.</b> A throw costs one of the three pips over your head. They refill slowly, so an empty fighter is a target.</li>
-        <li><b>Read.</b> Every throw winds up first and shows its element. Air is quick and weak, Earth is slow and heavy.</li>
-        <li><b>Block.</b> Stand still in the lane and you guard it, for half a pip.</li>
-        <li><b>Counter.</b> Winning a clash gives your energy back, more if you do it close to you.</li>
-        <li><b>Punish.</b> A fighter hit while winding up or recovering is stunned, and the shot goes on to the shrine.</li>
-        <li><b>Charge.</b> Hold a throw to break a guard. Let go just as it is full for the most damage. A quick throw stops a charge.</li>
-        <li><b>Feint.</b> Move during your wind-up to cancel it and bait a bad counter.</li>
-        <li><b>Your fighter.</b> Everyone throws all four elements. Your own element hits 20% harder, and each clan has a perk of its own.</li></ul></div>
+      <div class="tab guide"><figure><canvas id="guideCv" role="img" aria-label="The move, played by two fighters"></canvas><figcaption id="guideSay"></figcaption></figure>
+        <div><h3 id="guideName"></h3><p id="guideText"></p><p id="guideKeys"></p><ul id="ring"></ul></div></div>
       <div class="tab two" hidden>
         <div><p>When your bar is full, start your ultimate and throw <b>two different elements</b>. A counter stops only its own half, so the rival needs both.</p><table id="combos"></table></div>
         <div><p>Throw <b>your own element twice</b> for your clan ultimate. It is faster, but one counter stops it.</p><table id="clanSupers"></table><p>You are open while you call the elements. Moving calls it off and keeps your bar. What is left in the bar goes with you into the next round.</p></div></div>
-      <div class="tab perks" hidden><div><h3>Clan perks</h3><ul id="clanPerks"></ul></div><div><h3>Good to know</h3><ul id="finer"></ul></div></div>
       <div class="tab" hidden><table id="keys"></table></div>
     </div>
-    <footer><button id="howBack" class="hot">Back</button></footer>
+    <footer><button id="howBack">Back</button><span></span><button id="guidePrev">Previous</button><b id="guideAt"></b><button id="guideNext" class="hot">Next</button></footer>
   </section>
 
   <section id="install" class="panel page" hidden>
@@ -156,13 +143,14 @@
 <script src="stats.js?v=7a586a8f"></script>
 <script src="tips.js?v=c642e70d"></script>
 <script src="input.js?v=a199f494"></script>
-<script src="match.js?v=55d01668"></script>
-<script src="reactions.js?v=1f1f5f7e"></script>
-<script src="draw.js?v=dd2c63c3"></script>
+<script src="match.js?v=44b7f248"></script>
+<script src="reactions.js?v=cb2783f0"></script>
+<script src="draw.js?v=56e698d5"></script>
 <script src="opening.js?v=421f2ed2"></script>
 <script src="hud.js?v=581c1fa7"></script>
-<script src="screen.js?v=9d32c938"></script>
-<script src="menus.js?v=0e72cafc"></script>
+<script src="screen.js?v=867fe388"></script>
+<script src="menus.js?v=ab47d50e"></script>
+<script src="guide.js?v=a126b926"></script>
 <script src="online-match.js?v=1e62525e"></script>
 <script src="room-hub.js?v=7cbf9e6a"></script>
 <script src="room.js?v=cf0a5895"></script>

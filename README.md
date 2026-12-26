@@ -13,6 +13,7 @@ A browser game: open `index.html` through any web server. Plain JavaScript on a 
 - `draw.js`: the fight itself; `hud.js`: bars, clock, on-screen controls, banners
 - `opening.js`: the goal, shown once at the start of a new player's first fight
 - `screen.js`: fits the game to the screen and switches between screens; `menus.js`: the menus (every page: title on top, choices as labelled rows, Back bottom left, forward bottom right)
+- `guide.js`: How to play. Basics, Advanced, Ultimates and Perks (`GUIDE_PAGES`) show one thing per page with a short scene. The scenes are the real rules playing back written presses, so they follow `data.js`; after a change of timing in `THROW` or `RULES`, look through them once, because the presses are timed by hand
 - `room-hub.js`: the rules of a room (who is in it, whose turn, the record of the fight), runs on the relay; `room.js`: the room's page, fighting in turns, watching
 - `online.js`: the connection to a friend; `rollback.js`: keeps the fight the same on both sides; `online-match.js`: codes, waiting, start and rematch. To understand online play, start with `playFrame` and `catchUpWithFriend` in `rollback.js`
 - `stats.js`: anonymous match summaries (moves, rounds, damage, ultimates, rematches, smoothness), website only, with an off switch on the title screen
@@ -92,7 +93,7 @@ Hidden since 26 Dec 2026, not removed: Kojo expects it to get the least play. `T
 - Ultimate sounds: `LAUNCH`, `LAND` and `layer()` in `fx.js` stack the same free recordings through a compressor and duck the music.
 - Vibration: `buzz()` in `fx.js`, only where the browser has it. No iPhone browser does, and Apple closed the known workaround in iOS 26.5.
 - Joystick: `stick()` in `hud.js` draws it (a knob on an up and down rail), `STICK` in `touch.js` has the distances.
-- Perks tab: `fillPerks` in `menus.js` writes How to play, Perks, with every number read from `data.js`.
+- How to play, Perks: `perks` in `guide.js`, every number read from `data.js`.
 - Play online opens without the fighter page (`netLobby`): last fighter, or a random one for somebody who has never played. "Change fighter" there opens the four cards. An invitation link connects at once.
 - Invitations: one Share link button, `sendLink` in `online-match.js`. It opens the device's own sharing, or copies the link where there is none. `preview.jpg` is a picture of the game that chat apps show under the link.
 

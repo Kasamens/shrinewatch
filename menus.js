@@ -65,42 +65,6 @@ addEventListener('keydown', e => { const d = { ArrowUp: [0, -1], ArrowDown: [0, 
   for (const b of document.querySelectorAll('.panel:not([hidden]) button:not(:disabled)')) { if (b === at || !b.offsetParent) continue; const [p, q] = mid(b), on = (p - x) * d[0] + (q - y) * d[1], off = Math.abs((p - x) * d[1]) + Math.abs((q - y) * d[0]); if (on > 8 && on + off * (d[0] ? 6 : .6) < far) { far = on + off * (d[0] ? 6 : .6); best = b; } }
   if (best) { e.preventDefault(); best.focus(); } });
 
-/* how to play */
-const tab = n => { document.querySelectorAll('#tabs button').forEach((b, i) => b.setAttribute('aria-pressed', i === n)); document.querySelectorAll('.tab').forEach((t, i) => t.hidden = i !== n); document.querySelector('#how .body').scrollTop = 0; };
-$('tabs').onclick = e => { const n = e.target.dataset.tab; if (n) { play('ui'); tab(+n); } }; tab(0);
-const row = (r, h) => `<tr>${r.map(x => `<${h || 'td'}>${x}</${h || 'td'}>`).join('')}</tr>`;
-/* the perks tab: what the rules do without saying so. Every number comes from data.js */
-function fillPerks() { const R = RULES, F = CLANS, pct = n => Math.round(Math.abs(n) * 100) + '%', secs = n => (n / 60).toFixed(1).replace('.0', '') + '&nbsp;seconds', li = all => all.map(([b, t]) => `<li><b>${b}.</b> ${t}</li>`).join(''), who = e => `${pic(e)}${F[e].hero}, ${F[e].perk}`;
-  const pips = n => n === .25 ? 'a quarter pip' : n === .5 ? 'half a pip' : n === .75 ? 'three quarters of a pip' : n + ' pips';
-  $('clanPerks').innerHTML = li([
-    [who('fire'), `Shrines you hit burn for another ${pct(F.fire.burn)} of the damage.`],
-    [who('water'), `Every counter repairs your weakest shrine by ${pct(F.water.mend / R.shrineHp)}.`],
-    [who('air'), `Hops take half the time, you can turn around in mid-air, you recover ${pct(1 - F.air.rec)} sooner after a throw, and a feint costs ${pips(1 - F.air.feintBack)} instead of ${pips(1 - R.feintBack)}.`],
-    [who('earth'), `Shrines have ${pct(F.earth.hp - 1)} more health, and a block costs ${pips(R.blockCost * F.earth.block)} instead of ${pips(R.blockCost)}.`]]);
-  const perfect = R.counterKeep * R.perfectPow - 1;
-  $('finer').innerHTML = li([
-    ['Perfect counter', `Counter a throw right in front of you and your shot gets ${pct(R.perfectSpeed - 1)} faster and ${pct(perfect)} stronger. Any other counter leaves it ${pct(1 - R.counterKeep)} weaker.`],
-    ['Switch', `After a perfect counter, press your own element within ${secs(R.switchTime)} to turn your shot into a charged one. A rival's shot with blinking corners may do the same.`],
-    ['Energy', `A pip takes ${secs(R.energyTime)} to come back, but only while you are not throwing or stunned. A feint gives back ${pips(R.feintBack)}, or ${pips(F.air.feintBack)} for ${F.air.hero}.`],
-    ['Perfect charge', `Let go as the frame closes on the icon and turns gold: your shot hits ${pct(R.chargePow - 1)} harder and glows. Hold on and that sinks to ${pct(R.chargeLow - 1)}.`],
-    ['Charge', `Blocking stops no charge or ultimate. No throw breaks a full shrine alone until the last ${R.suddenDeath / 60} seconds.`],
-    ['Shrine charge', `Charge the element of your own shrine in your lane: it takes ${pct(1 - R.shrineCharge)} less time, so let go sooner. Your clan's element also stays gold ${pct(R.homeCharge / R.perfectCharge - 1)} longer.`],
-    ['Empty guard', `Without ${pips(R.blockCost)} you cannot block, and even a normal throw breaks through.`],
-    ['Hopping', 'Nothing hits you in mid-hop, but the shot flies on to your shrine.'],
-    ['After a stun', `You block everything for free for ${secs(R.safe)}. Each further hit during a stun does ${pct(1 - R.comboScale)} less.`],
-    ['Ultimate bar', 'It fills when you deal or take shrine damage, counter or punish. A perfect counter gives double. Get hit after calling both elements and you lose half of it.'],
-    ['Broken shrine', 'Its lane is gone for both fighters.'],
-    ['Last ' + R.suddenDeath / 60 + ' seconds', `Damage climbs, up to ${1 + R.suddenMax} times. At zero, the most shrine health wins.`]]); }
-function fillHow() { const pic = Object.fromEntries(ELEMENTS.map(e => [e, `<img src="${iconURL(e)}" alt="">${NAME(e)}`]));
-  $('beats').innerHTML = ELEMENTS.map(e => row([pic[e], 'counters', pic[COUNTERS[e]]])).join('');
-  $('combos').innerHTML = row(['Attack', 'Made of', 'Stopped by'], 'th') + Object.keys(COMBOS).map(k => { const E = k.split('+'); return row([COMBOS[k], E.map(e => pic[e]).join(' '), E.map(e => pic[answerTo(e)]).join(' ')]); }).join('');
-  $('clanSupers').innerHTML = row(['Clan ultimate', 'Made of', 'Stopped by'], 'th') + ELEMENTS.map(e => row([`${CLANS[e].hero}: ${CLAN_SUPERS[e].name}`, `${pic[e]} twice`, CLAN_SUPERS[e].quake ? 'Nothing' : pic[answerTo(e)]])).join('');
-  fillPerks();
-  $('keys').innerHTML = touch ? row(['', 'Joystick', 'One-handed'], 'th') + [['Move', 'Left thumb up or down', 'Swipe up or down'], [pic.air, 'Swipe or tap up', 'Swipe up and left'], [pic.fire, 'Swipe or tap right', 'Swipe up and right'], [pic.earth, 'Swipe or tap down', 'Swipe down and right'], [pic.water, 'Swipe or tap left', 'Swipe down and left']].map(r => row(r)).join('')
-      + `<tr><td colspan="3"><b>Charge:</b> keep your finger down, then let go. <b>Feint:</b> move during your wind-up. <b>Ultimate:</b> when the bar is full, draw a full circle or double tap, then two elements.${TWO_PLAYERS ? ' Two players on one phone use one-handed swipes, each on one half.' : ''} Change your controls in the settings or on the pause screen.</td></tr>`
-    : row(TWO_PLAYERS ? ['Action', 'One player', 'Two: player 1', 'Two: player 2'] : ['Action', 'Key'], 'th') + [['Move', 'W, S', 'W, S', 'I, K'], [pic.air, 'Up arrow', 'T', 'Up arrow'], [pic.fire, 'Right arrow', 'H', 'Right arrow'], [pic.earth, 'Down arrow', 'G', 'Down arrow'], [pic.water, 'Left arrow', 'F', 'Left arrow'], ['Ultimate, then two elements', 'Space', 'Q', 'Enter'], ['Pause', 'P', 'P', 'P']].map(r => row(TWO_PLAYERS ? r : r.slice(0, 2))).join('') + '<tr><td colspan="4">Hold a throw key to charge it. Press W or S during your wind-up to feint.</td></tr>';
-}
-
 /* training: the lesson card, and the settings on the pause screen */
 let said = '';
 /* a new player can only skip once they have thrown something */

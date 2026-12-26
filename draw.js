@@ -23,10 +23,11 @@ function render() {
     if (p.wind) { const T = THROW[p.wind], z = .5 + Math.min(1, p.wt / T.start) * 1.2 + (p.charge < p.need ? p.charge / p.need : .35 + .65 * (chargePower(p) - RULES.chargeLow) / (RULES.chargePow - RULES.chargeLow)) * 1.5, now = primed(p); // the tell: which element, and how big
       frame(c, 'magic', BOLT[p.wind], (tick / 4 | 0) % 5, x + (i ? -46 : 46), y - 60, z, !!i); if (now) shine(c, BOLT[p.wind], (tick / 4 | 0) % 5, x + (i ? -46 : 46), y - 60, z, !!i, tick); icon(c, p.wind, x, y - 158, 36); if (p.charge > 0 && p.charge < p.need + goldTime(p)) { const r = 24 + 30 * (1 - Math.min(1, p.charge / p.need)), h = now ? 6 : 3; c.fillStyle = now ? '#ffd25a' : '#fff3d0'; for (const e of [-r, r - h]) { c.fillRect(x - r, y - 158 + e, 2 * r, h); c.fillRect(x + e, y - 158 - r, h, 2 * r); } } /* a frame closes in on the icon and turns gold: let go now */ }
     if (p.mix) mixing(c, p, i, x, y, tick);
-    if (!demo() && phase === 'play') orbs(p, v, x, y - 126); });
+    if ((!demo() || guideOn()) && phase === 'play') orbs(p, v, x, y - 126); });
   for (const s of g.shots) shot(c, s, X(s.x + s.v * late), LY[s.lane] - 60, LY[s.lane] + 4, tick);
-  g.p.forEach((p, i) => { const s = p.swT > 0 && g.shots.find(s => s.id === p.swId); if (s) canSwitch(s, p, isHuman(i)); });
+  g.p.forEach((p, i) => { const s = p.swT > 0 && g.shots.find(s => s.id === p.swId); if (s) canSwitch(s, p, isHuman(i) || guideOn() && !i); });
   drawFx(c); c.restore();
+  if (guideOn()) guidePicture();
   if (!demo()) { openingDark(); hud(); if (state === 'fight') banner(); if (cut) cutIn(); if (net) netNote(); if (watching) watchNote(); }
 }
 /* after a perfect counter: my own shot shows the element to press and the time left, the rival's only glints, as a warning that it may change */
@@ -38,4 +39,4 @@ function orbs(p, v, x, y) { if (v.empty > 0) v.empty--; for (let n = 0; n < RULE
 const weakTo = el => ELEMENTS.filter(e => beats(e, el));
 const bar = (x, y, w, h, k, col, light, right) => { c.fillStyle = INK; c.fillRect(x - 4, y - 4, w + 8, h + 8); c.fillStyle = '#3b3548'; c.fillRect(x, y, w, h); const n = Math.round(w * Math.max(0, Math.min(1, k))), a = right ? x + w - n : x; c.fillStyle = col; c.fillRect(a, y, n, h); c.fillStyle = light; c.fillRect(a, y, n, 4); };
 function plate(i, l, s) { const x = X(RULES.shrineX[i]), y = LY[l] + 26, k = s.hp / s.max, E = EC[s.el]; bar(x - 56, y, 112, 12, k, k < .35 && tick % 20 < 10 ? '#fff' : E[0], E[2], i);
-  if (demo() || !isHuman(1 - i)) return; weakTo(s.el).forEach(e => { const q = x + (i ? -84 : 152); c.fillStyle = INK; c.fillRect(q - 17, y - 11, 34, 34); icon(c, e, q, y + 6, 32); label(c, 'weak to', i ? q - 24 : x + 66, y + 12, 18, '#fff3d0', i ? 'right' : 'left'); }); }
+  if (guideOn() ? !i || !guidePage().weak : !isHuman(1 - i)) return; weakTo(s.el).forEach(e => { const q = x + (i ? -84 : 152); c.fillStyle = INK; c.fillRect(q - 17, y - 11, 34, 34); icon(c, e, q, y + 6, 32); label(c, 'weak to', i ? q - 24 : x + 66, y + 12, 18, '#fff3d0', i ? 'right' : 'left'); }); }

@@ -40,12 +40,12 @@ function update() {
   if (phase === 'intro') { if (phaseT > (T ? OPENING.end : 105)) { phase = 'play'; phaseT = 0; clearInput(); } $('coach').hidden = !T || phase === 'intro'; }
   else if (phase === 'play') {
     settle(); const tr = T && !T.duo && !demo(); if (tr) trainBefore(T, g);
-    if (net?.on && !demo()) { if (!netStep()) { phaseT--; return; } } else if (watching && !demo()) { if (!watchStep()) { phaseT--; return; } } else step(g, [0, 1].map(i => isHuman(i) ? human(i) : tr ? trainRival(T, g, brains[1]) : think(brains[i], g, i))); view[0].quiet++; g.ev.forEach(react); if (!net?.on && !watching) { statsStep(g); if (!demo()) tipStep(g); }
+    if (net?.on && !demo()) { if (!netStep()) { phaseT--; return; } } else if (watching && !demo()) { if (!watchStep()) { phaseT--; return; } } else step(g, guideOn() ? guideInputs() : [0, 1].map(i => isHuman(i) ? human(i) : tr ? trainRival(T, g, brains[1]) : think(brains[i], g, i))); view[0].quiet++; g.ev.forEach(react); if (!net?.on && !watching) { statsStep(g); if (!demo()) tipStep(g); }
     if (tr) { if (trainAfter(T, g)) play('heal', .7); if (T.cue) { add({ t: 't', x: X(RULES.playerX[0]) + 40, y: LY[g.p[0].lane] + 66, text: T.cue, col: '#ff8a5a', size: 30, vy: -.3, l: 90 }); T.cue = ''; } coach(); }
     if (tick % 4 === 0) for (const s of g.shots) if (s.kind === 'combo') { for (let n = 0; n < (calm ? 1 : 3); n++) add({ t: 'd', x: X(s.x) - Math.sign(s.v) * rand(20, 110), y: LY[s.lane] - rand(0, 180), vx: -Math.sign(s.v) * rand(0, 2), vy: s.el === 'fire' ? -2 : s.el === 'air' ? -.6 : 1.4, s: rand(4, 11) | 0, col: (s.el === 'fire' || s.el === 'water') && ['fire', 'water'].includes(mateOf(g, s)?.el) ? ['#f29384', '#93c8f4', '#f4f9fd'][n] : EC[s.el][n], l: 26 }); } else add({ t: 'd', x: X(s.x) - Math.sign(s.v) * 24, y: LY[s.lane] - 60 + rand(-8, 8), vx: 0, vy: s.el === 'earth' ? 1 : -.4, s: s.prime ? 11 : s.kind === 'shot' ? 5 : 8, col: s.prime && tick % 8 ? '#fff3d0' : EC[s.el][tick % 8 ? 0 : 2], l: s.prime ? 24 : 14 });
     lend();
     if (tick % 10 === 0) for (const i of [0, 1]) g.s[i].forEach((s, l) => { if (s.burn > 0 && s.hp > 0) add({ t: 'd', x: X(RULES.shrineX[i]) + rand(-28, 28), y: LY[l] - rand(30, 90), vx: 0, vy: -1.6, s: 8, col: EC.fire[Math.random() < .5 ? 0 : 2], l: 24 }); });
     if (g.over !== null) endRound();
-  } else if (phaseT > (demo() ? 100 : 150)) afterRound();
-  pose();
+  } else if (!guideOn() && phaseT > (demo() ? 100 : 150)) afterRound();
+  pose(); if (guideOn()) guideTick();
 }
