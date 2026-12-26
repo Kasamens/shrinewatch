@@ -6,8 +6,12 @@ let edge = 0; // room kept free at both sides for the joystick and the buttons
 const X = x => edge + x * (W - 2 * edge) / 1000;
 const lerp = (a, b, k) => a + (b - a) * k;
 const AK = Object.keys(ARENAS), LEVELS = ['Gentle', 'Steady', 'Sharp', 'Fierce'], NAME = e => THROW[e].name;
+/* two players on one device: shelved on 26 Dec 2026. true brings the button, the controls table and the saved choice back */
+const TWO_PLAYERS = false;
 let pick = { mode: 'arcade', a: 'fire', b: 'water', level: 0, arena: 0, pads: 0, guide: 0, buzz: 1 };
 try { Object.assign(pick, JSON.parse(localStorage.esPick2 || '{}')); } catch { }
+const unshelve = () => { if (pick.mode === 'two' && !TWO_PLAYERS) pick.mode = 'cpu'; }; // a saved choice of a shelved mode becomes the duel
+unshelve();
 /* someone who has never played on this device; gets the first fight on the title screen */
 let newcomer = true; try { newcomer = (localStorage.esMet ||= localStorage.esPick2 ? '1' : '0') === '0'; } catch { }
 const met = () => { newcomer = false; try { localStorage.esMet = '1'; } catch { } };

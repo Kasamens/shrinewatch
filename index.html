@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Shrinewatch</title>
-<meta name="online" content="yes"><meta name="description" content="A pixel art elemental duel in your browser. Counter, block and bait, and break two of your rival's three shrines. Keyboard or touch, alone, with a friend beside you, or online.">
-<meta property="og:title" content="Shrinewatch"><meta property="og:description" content="A pixel art elemental duel in your browser. Counter, block and bait, and break two of your rival's three shrines. Keyboard or touch, alone, with a friend beside you, or online."><meta property="og:type" content="website">
+<meta name="online" content="yes"><meta name="description" content="A pixel art elemental duel in your browser. Counter, block and bait, and break two of your rival's three shrines. Keyboard or touch, alone or online with a friend.">
+<meta property="og:title" content="Shrinewatch"><meta property="og:description" content="A pixel art elemental duel in your browser. Counter, block and bait, and break two of your rival's three shrines. Keyboard or touch, alone or online with a friend."><meta property="og:type" content="website">
 <meta property="og:url" content="https://kasamens.github.io/shrinewatch/"><meta property="og:image" content="https://kasamens.github.io/shrinewatch/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#17141f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Shrinewatch"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="fonts/fonts.css?v=0b26fb7a">
-<link rel="stylesheet" href="style.css?v=8d4de2f3">
+<link rel="stylesheet" href="style.css?v=3ef8b82a">
 </head><body>
 <main id="stage">
   <canvas id="cv" role="img" aria-label="The arena: two fighters on three stone ledges, each guarding three crystal shrines"></canvas>
@@ -23,7 +23,7 @@
       <button id="firstBtn" class="hot wide" hidden>First fight<span>New here? Learn by playing, in about a minute</span></button>
       <button data-mode="arcade" class="hot wide">Arcade<span>Beat all four fighters</span></button>
       <button data-mode="cpu">Duel<span>Fight the computer</span></button>
-      <button data-mode="two">Two players<span id="twoHint">One keyboard</span></button>
+      <button data-mode="two" hidden>Two players<span id="twoHint">One keyboard</span></button>
       <button data-mode="online" class="wide" hidden>Play online<span>Against a friend</span></button>
       <div class="wide"><button data-mode="train">Training</button><button id="howBtn">How to play</button><button id="setBtn">Settings</button><button id="fbBtn" hidden>Feedback</button></div>
     </nav>
@@ -124,7 +124,7 @@
 <script src="training.js?v=f7018587"></script>
 <script src="rollback.js?v=8c9d7a7d"></script>
 <script src="online.js?v=e1377cd2"></script>
-<script src="state.js?v=a7ab48bb"></script>
+<script src="state.js?v=d936714c"></script>
 <script src="stats.js?v=917d3a3c"></script>
 <script src="input.js?v=385a1309"></script>
 <script src="match.js?v=59adaba4"></script>
@@ -132,8 +132,8 @@
 <script src="draw.js?v=b1a7c579"></script>
 <script src="hud.js?v=c0a7542c"></script>
 <script src="screen.js?v=0cef8b73"></script>
-<script src="menus.js?v=ee9f7c93"></script>
+<script src="menus.js?v=1c3a77c6"></script>
 <script src="online-match.js"></script>
 <script src="feedback.js?v=b418d59f"></script>
-<script src="main.js?v=9e2043af"></script>
+<script src="main.js?v=2220644a"></script>
 </body></html>

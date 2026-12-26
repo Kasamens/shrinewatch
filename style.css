@@ -80,6 +80,8 @@ body.training:not(.first) #mp{display:none}[data-set=turn]{min-width:44px;paddin
 /* a new player's title screen: the first fight leads, the other modes stand two by two */
 #title.new [data-mode].wide{grid-column:auto}#title.new [data-mode=arcade]{background:#3b3548;color:var(--paper)}#title.new [data-mode=arcade]:hover{background:#544c66}#title.new nav:has([data-mode=online][hidden]) [data-mode=two]{grid-column:1/-1}
 #title.new nav>#firstBtn{grid-column:1/-1!important}
+/* without the two players button: Duel sits next to Play online, or next to Arcade where there is no online play */
+#title nav:has([data-mode=two][hidden]) [data-mode]:not(div *){grid-column:auto!important}#title nav:has([data-mode=two][hidden]):has([data-mode=online]:not([hidden]))>[data-mode=arcade]{grid-column:1/-1!important}
 .send{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.send button{font-size:22px;min-height:52px}.send button:first-child{background:var(--hot);color:var(--ink)}
 
 .perks:not([hidden]){display:grid;grid-template-columns:1fr 1.9fr;gap:36px}.perks h3{color:var(--paper)}#finer{columns:2;column-gap:32px}#finer li{break-inside:avoid}#how .perks li{font-size:19px;line-height:1.25;margin-bottom:9px}#clanPerks img{width:24px;height:24px;vertical-align:middle;margin:-4px 6px 0 0;image-rendering:pixelated}

@@ -70,6 +70,10 @@ A fighter's own element twice makes an attack no other clan has: Lightning (Kaji
 
 With a full bar, the ultimate button opens a call (`mix` in sim.js) and two different elements make one attack (`COMBOS`, `combo*` in data.js). It is two 'combo' shots with the same `pair`, so each half needs its own counter (`comboClash` when two meet). `ultCarry` in data.js says how much of the bar goes on to the next round: 1 all, .5 half, 0 none.
 
+## Two players on one device (shelved)
+
+Hidden since 26 Dec 2026, not removed: Kojo expects it to get the least play. `TWO_PLAYERS` in `state.js` set to `true` brings back the button, its controls in How to play and the saved choice. While it is `false`, a saved choice of it becomes the Duel (`unshelve`). The descriptions in `index.html` (`claude:search`) and `website.sh` (`about`) no longer mention it. The match stats still know the mode, so old matches stay as they were.
+
 ## New players, slow motion, vibration, invitations
 
 - Beginners: `Gentle` waits about three seconds between throws and rarely picks the best element (the first number of each list in `think`). `hint` in `hud.js` says what to do without energy or with a full ultimate bar, only against Gentle; the ultimate hint stops after two (`localStorage.esUlts`).

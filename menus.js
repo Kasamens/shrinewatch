@@ -50,7 +50,7 @@ $('stage').addEventListener('click', e => { const b = e.target.closest('[data-se
 /* going from page to page */
 let from = 'title'; const link = (id, to) => $(id).onclick = () => { from = state; show(to); };
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { pick.mode = b.dataset.mode; save(); show('select'); });
-if (touch) $('twoHint').textContent = 'One screen';
+document.querySelector('[data-mode=two]').hidden = !TWO_PLAYERS; if (touch) $('twoHint').textContent = 'One screen';
 link('howBtn', 'how'); link('setBtn', 'settings'); link('privacyBtn', 'privacy'); link('howBack', 'title'); link('back', 'title'); link('heroBack', 'title'); link('setBack', 'title'); $('privacyBack').onclick = () => show(from === 'title' ? 'title' : 'settings');
 $('privacyLine').hidden = !statsURL;
 $('firstBtn').onclick = openHero;
@@ -97,8 +97,8 @@ function fillHow() { const pic = Object.fromEntries(ELEMENTS.map(e => [e, `<img 
   $('clanSupers').innerHTML = row(['Clan ultimate', 'Made of', 'Stopped by'], 'th') + ELEMENTS.map(e => row([`${CLANS[e].hero}: ${CLAN_SUPERS[e].name}`, `${pic[e]} twice`, CLAN_SUPERS[e].quake ? 'Nothing' : pic[answerTo(e)]])).join('');
   fillPerks();
   $('keys').innerHTML = touch ? row(['', 'Joystick', 'One-handed'], 'th') + [['Move', 'Left thumb up or down', 'Swipe up or down'], [pic.air, 'Swipe or tap up', 'Swipe up and left'], [pic.fire, 'Swipe or tap right', 'Swipe up and right'], [pic.earth, 'Swipe or tap down', 'Swipe down and right'], [pic.water, 'Swipe or tap left', 'Swipe down and left']].map(r => row(r)).join('')
-      + '<tr><td colspan="3"><b>Charge:</b> keep your finger down, then let go. <b>Feint:</b> move during your wind-up. <b>Ultimate:</b> when the bar is full, draw a full circle or double tap, then two elements. Two players on one phone use one-handed swipes, each on one half. Change your controls in the settings or on the pause screen.</td></tr>'
-    : row(['Action', 'One player', 'Two: player 1', 'Two: player 2'], 'th') + [['Move', 'W, S', 'W, S', 'I, K'], [pic.air, 'Up arrow', 'T', 'Up arrow'], [pic.fire, 'Right arrow', 'H', 'Right arrow'], [pic.earth, 'Down arrow', 'G', 'Down arrow'], [pic.water, 'Left arrow', 'F', 'Left arrow'], ['Ultimate, then two elements', 'Space', 'Q', 'Enter'], ['Pause', 'P', 'P', 'P']].map(r => row(r)).join('') + '<tr><td colspan="4">Hold a throw key to charge it. Press W or S during your wind-up to feint.</td></tr>';
+      + `<tr><td colspan="3"><b>Charge:</b> keep your finger down, then let go. <b>Feint:</b> move during your wind-up. <b>Ultimate:</b> when the bar is full, draw a full circle or double tap, then two elements.${TWO_PLAYERS ? ' Two players on one phone use one-handed swipes, each on one half.' : ''} Change your controls in the settings or on the pause screen.</td></tr>`
+    : row(TWO_PLAYERS ? ['Action', 'One player', 'Two: player 1', 'Two: player 2'] : ['Action', 'Key'], 'th') + [['Move', 'W, S', 'W, S', 'I, K'], [pic.air, 'Up arrow', 'T', 'Up arrow'], [pic.fire, 'Right arrow', 'H', 'Right arrow'], [pic.earth, 'Down arrow', 'G', 'Down arrow'], [pic.water, 'Left arrow', 'F', 'Left arrow'], ['Ultimate, then two elements', 'Space', 'Q', 'Enter'], ['Pause', 'P', 'P', 'P']].map(r => row(TWO_PLAYERS ? r : r.slice(0, 2))).join('') + '<tr><td colspan="4">Hold a throw key to charge it. Press W or S during your wind-up to feint.</td></tr>';
 }
 
 /* training: the lesson card, and the settings on the pause screen */
