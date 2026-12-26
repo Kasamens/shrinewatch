@@ -10,7 +10,7 @@ function react(e) {
   if (e.k === 'feint') { spark(px(e.i) + dir * 44, y(P.from), EC[e.el][0], 8, 4); floatText(px(e.i), y(P.from) - 70, 'Feint', '#c9c4d4', 22); }
   if (isHuman(e.i)) { if (e.k === 'block') buzz(18); if (e.k === 'hit') buzz(e.heavy ? 70 : 40); if (e.k === 'counter' && e.perfect || e.k === 'half') buzz(30); if (e.k === 'charged') buzz(12); if (e.k === 'launch') buzz([30, 30, 60]); }
   if (e.k === 'block') { v.act = null; v.block = 30; v.white = .6; hum('clash', .6, .6); freeze = Math.max(freeze, 4); quake(3); impact(e.el, px(e.i) + dir * 78, y(e.lane), 2.6, !e.i); spark(px(e.i) + dir * 46, y(e.lane), '#fff', 10, 6); floatText(px(e.i), y(e.lane) - 74, 'Blocked', '#d8e4f4', 22); }
-  if (e.k === 'throw') { hum('shoot_' + e.el, e.big ? .8 : .5, e.big ? .8 : 1.1); act(e.i, 'throw', e.rec + 4, .3); spark(px(e.i) + dir * 56, y(P.lane), EC[e.el][2], e.big ? 14 : 5, e.big ? 8 : 4); if (e.big) quake(5);
+  if (e.k === 'throw') { v.quiet = 0; if (isHuman(e.i)) threwOne(); hum('shoot_' + e.el, e.big ? .8 : .5, e.big ? .8 : 1.1); act(e.i, 'throw', e.rec + 4, .3); spark(px(e.i) + dir * 56, y(P.lane), EC[e.el][2], e.big ? 14 : 5, e.big ? 8 : 4); if (e.big) quake(5);
     if (e.prime) { hum('reflect', .5, 1.3); spark(px(e.i) + dir * 56, y(P.lane), '#fff', 14, 9); floatText(px(e.i) + dir * 30, y(P.lane) - 100, 'Perfect charge!', '#ffd25a', 28); if (isHuman(e.i)) buzz(35); } }
   if (e.k === 'charged') { hum('charged', e.shrine ? .55 : .4, e.shrine ? 1.25 : 1); spark(px(e.i) + dir * 30, y(P.lane), EC[e.el][2], 14); }
   if (e.k === 'counter') { const x = X(e.x), yy = y(e.lane); impact(e.lost, x, yy, e.perfect ? 3 : 2.3, !e.i);

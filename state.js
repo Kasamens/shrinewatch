@@ -18,6 +18,9 @@ const met = () => { newcomer = false; try { localStorage.esMet = '1'; } catch { 
 /* how many ultimates this player has launched on this device; after two the hint for it stays away (see hint in hud.js) */
 let ulted = 0; try { ulted = +localStorage.esUlts || 0; } catch { }
 const launched = () => { ulted++; try { localStorage.esUlts = ulted; } catch { } };
+/* how many throws this player has made on this device, up to FINGER.known; then the pointing finger stays away in Arcade (see training.js) */
+let tossed = 0; try { tossed = +localStorage.esThrows || 0; } catch { }
+const threwOne = () => { if (tossed >= FINGER.known) return; tossed++; try { localStorage.esThrows = tossed; } catch { } };
 const save = () => { try { localStorage.esPick2 = JSON.stringify(pick); } catch { } };
 
 let net = null; // the online match, when there is one (see online-match.js)

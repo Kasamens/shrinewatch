@@ -60,11 +60,12 @@ function trainBefore(T, g) { const L = lesson(T); g.t = RULES.roundTime; g.shift
   g.train = true; g.p[1].energy = RULES.energy; if ((L ? L.rival : T.rival) === 'ults') g.p[1].ult = 100; if (L || T.energy) g.p[0].energy = RULES.energy; if (L ? L.ult : T.ult) g.p[0].ult = 100; else if (L) g.p[0].ult = Math.min(g.p[0].ult, 90); }
 function toStep(T, n) { T.step = n; T.count = T.done = T.t = T.tip = 0; T.seen.clear(); }
 /* The finger that shows how to throw: which element it points at now, or null. It waits a moment in the lessons about throwing, and longer later in the first fight, for someone who has stopped throwing. */
-const FINGER = { lap: 100, soon: 50, late: 300 };
+const FINGER = { lap: 100, soon: 50, late: 300, known: 5 }, pointAt = (t, all) => t < 0 || !all.length ? null : { el: all[Math.floor(t / FINGER.lap) % all.length], t: t % FINGER.lap / FINGER.lap };
+/* in Arcade: after the same five seconds, for someone who has hardly thrown on this device yet; quiet: ticks since their last throw */
+const arcadeFinger = (quiet, lit) => tossed < FINGER.known ? pointAt(quiet - FINGER.late, lit || ['fire', 'air', 'water', 'earth']) : null;
 function fingerAt(T, lit) { const L = lesson(T); if (!L || T.done) return null;
   const t = T.idle - (L.name === 'Throw' ? FINGER.soon : FINGER.late); if (t < 0 || !T.first && L.name !== 'Throw' || L.name === 'Block') return null;
-  const all = L.name === 'Counter' ? lit || [] : ['fire', 'air', 'water', 'earth'].filter(e => !T.seen.has(e)); if (!all.length) return null;
-  return { el: all[Math.floor(t / FINGER.lap) % all.length], t: t % FINGER.lap / FINGER.lap }; }
+  const all = L.name === 'Counter' ? lit || [] : ['fire', 'air', 'water', 'earth'].filter(e => !T.seen.has(e)); return pointAt(t, all); }
 /* after a step: count progress; returns true when a lesson is finished */
 function trainAfter(T, g) { if (T.first && g.ev.some(e => e.k === 'empty' && e.i === 0)) { T.tip = 200; T.tipText = 'Out of energy. Wait a moment: the bars over your head refill.'; }
   if (g.train && g.ev.some(e => e.k === 'shrine')) T.hurt = 100; else if (g.train && T.hurt > 0 && --T.hurt === 0) g.s.flat().forEach(s => { s.hp = s.max; s.burn = 0; });
