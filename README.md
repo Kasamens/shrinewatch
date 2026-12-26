@@ -12,6 +12,7 @@ A browser game: open `index.html` through any web server. Plain JavaScript on a 
 - `reactions.js`: turns what happened in the rules into sounds, sparks and fighter animation
 - `draw.js`: the fight itself; `hud.js`: bars, clock, on-screen controls, banners
 - `screen.js`: fits the game to the screen and switches between screens; `menus.js`: the menus (every page: title on top, choices as labelled rows, Back bottom left, forward bottom right)
+- `room-hub.js`: the rules of a room (who is in it, whose turn, the record of the fight), runs at the owner's; `room.js`: the room's page, fighting in turns, watching
 - `online.js`: the connection to a friend; `rollback.js`: keeps the fight the same on both sides; `online-match.js`: codes, waiting, start and rematch
 - `stats.js`: anonymous match summaries (moves, rounds, damage, ultimates, rematches, smoothness), website only, with an off switch on the title screen
 - `feedback.js`: the feedback page and when the result screen asks for it, website only
@@ -98,9 +99,17 @@ Hidden since 26 Dec 2026, not removed: Kojo expects it to get the least play. `T
 ## Installing and playing offline
 
 - `Install` on the title screen (website only, hidden inside the installed app) opens the browser's own question where there is one (Chrome, Edge) and otherwise the steps per device, `DEVICES` in `install.js`.
-- `website.sh` writes `sw.js` from `offline.js`, with a fingerprint of every file of the game. The browser then keeps the whole game. **The network always comes first**; the saved copy is only used when the network fails or takes over four seconds. An invitation link (`?play=`) never takes the saved copy because of a slow network.
+- `website.sh` writes `sw.js` from `offline.js`, with a fingerprint of every file of the game. The browser then keeps the whole game. **The network always comes first**; the saved copy is only used when the network fails or takes over four seconds. An invitation link (`?play=` or `?room=`) never takes the saved copy because of a slow network.
 - Release with `sh website.sh <clone of the website> <fonts folder>` and push everything, `sw.js` too. In a clone it keeps the website's own art, fonts and preview (`NEWART=1` takes new ones). Never change a file in the clone by hand afterwards: its fingerprint would be wrong and phones would keep the older offline copy (playing with internet still works).
 - An app that was put aside for more than a minute looks for a new release when it comes back and starts it from the title screen, never during a match.
 - Offline matches are not in the match stats, because they cannot be sent.
 - Turning it off again: publish a `sw.js` that deletes all `caches` starting with `shrinewatch-` and calls `registration.unregister()`. Only deleting the file is not enough on every device.
 - `offline.js` stays out of the Claude version; `install.js` is in it but does nothing there.
+
+## Rooms
+
+Website only. Up to five people under one code, which starts with 0 (match codes never do), or a link (`?room=012345`). The first two in line fight, the winner stays, the loser goes to the end, everyone else watches. Room messages go only over our own relay, with the owner on the host's side; the relay needed no change. It allows 6 connections per code, so `ROOM_SIZE` is 5 and one stays free for reconnecting; a bigger room needs `MAX_PLAYERS` in the relay raised first.
+
+A fight in a room is a normal online match with a code of its own. Its first fighter also sends the certain presses of both to the owner, who passes them on, about five messages a second. Watchers replay them with `sim.js` about half a second behind, so a watcher sees exactly the same fight, and somebody who comes late gets the record from the beginning and skips ahead. When the owner leaves, the member who has been there longest takes over (`roomPassOn`). While the owner's phone is locked or in another app, the room and the watching stand still, but a fight between two others goes on.
+
+Names are typed by the players, sent only to the room, never stored on a server and never part of the match stats.

@@ -21,10 +21,11 @@ const launched = () => { ulted++; try { localStorage.esUlts = ulted; } catch { }
 const save = () => { try { localStorage.esPick2 = JSON.stringify(pick); } catch { } };
 
 let net = null; // the online match, when there is one (see online-match.js)
+let room = null, watching = null; // the room I am in, and the fight I watch there (see room.js)
 let state = 'title', arena = 'dusk', ladder = null, T = null; // T: training, when it is on
 let g, brains, wins = [0, 0], round = 1, phase = 'intro', phaseT = 0, view, tick = 0, freeze = 0, shake = 0, cut = null, drop = [0, 0, 0], shiftFlash = 0;
 let slow = 0, late = 0; // slow motion: screen frames left at a third of the speed, and how far we are between two steps of the rules
 const touch = matchMedia('(pointer:coarse)').matches || /[?&]touch/.test(location.search);
-const padsOn = () => touch && pick.pads !== 2 && pick.mode !== 'two' && !demo(); // on phones, pads: 0 joystick + swipe, 1 joystick + tap, 2 one-handed swipes
-const demo = () => state === 'title' || state === 'select' || state === 'hero' || state === 'how' || state === 'settings' || state === 'online' || state === 'privacy' || state === 'install';
-const isHuman = i => !demo() && (i === 0 || pick.mode === 'two');
+const padsOn = () => touch && pick.pads !== 2 && pick.mode !== 'two' && !watching && !demo(); // on phones, pads: 0 joystick + swipe, 1 joystick + tap, 2 one-handed swipes
+const demo = () => state === 'title' || state === 'select' || state === 'hero' || state === 'how' || state === 'settings' || state === 'online' || state === 'room' || state === 'privacy' || state === 'install';
+const isHuman = i => !demo() && !watching && (i === 0 || pick.mode === 'two');

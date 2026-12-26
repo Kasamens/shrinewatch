@@ -27,7 +27,7 @@ function render() {
   for (const s of g.shots) shot(c, s, X(s.x + s.v * late), LY[s.lane] - 60, LY[s.lane] + 4, tick);
   g.p.forEach((p, i) => { const s = p.swT > 0 && g.shots.find(s => s.id === p.swId); if (s) canSwitch(s, p, isHuman(i)); });
   drawFx(c); c.restore();
-  if (!demo()) { hud(); if (state === 'fight') banner(); if (cut) cutIn(); if (net) netNote(); }
+  if (!demo()) { hud(); if (state === 'fight') banner(); if (cut) cutIn(); if (net) netNote(); if (watching) watchNote(); }
 }
 /* after a perfect counter: my own shot shows the element to press and the time left, the rival's only glints, as a warning that it may change */
 function canSwitch(s, p, mine) { const x = X(s.x + s.v * late), y = LY[s.lane] - 60, on = tick % 8 < 4; c.fillStyle = on ? '#fff' : '#ffd25a';

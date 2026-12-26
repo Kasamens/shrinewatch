@@ -2,7 +2,7 @@
    Every choice is a labelled row of buttons, made by rows() and carried out by choose(). */
 const CONTROLS = ['Joystick + swipe', 'Joystick + tap', 'One-handed'], MODES = {
   arcade: ['Arcade', 'Beat all four fighters in a row. Each fight is harder than the last.', 'Fight'], cpu: ['Duel', 'One match against the computer.', 'Fight'],
-  two: ['Two players', 'Pick a fighter each.', 'Fight'], online: ['Play online', 'Pick your fighter, then invite your friend.', 'Next'], train: ['Training', 'Basic has six short lessons, Advanced has seven harder ones.', 'Start'] };
+  two: ['Two players', 'Pick a fighter each.', 'Fight'], online: ['Play online', 'Pick your fighter, then invite your friends.', 'Next'], train: ['Training', 'Basic has six short lessons, Advanced has seven harder ones.', 'Start'] };
 const GUIDE = ['basic', 'basic', 'advanced', 'free']; // pick.guide to a course; 1 is the first fight
 const pics = {}, pic = e => imagesLeft ? '' : pics[e] ||= `<img src="${iconURL(e)}" alt="">`;
 const list = names => names.map((n, i) => [i, n]), heroes = () => ELEMENTS.map(e => [e, pic(e) + CLANS[e].hero]);
@@ -43,8 +43,8 @@ function choose(k, v) { play('ui');
   save(); if (k === 'buzz') buzz(40); if (k === 'arena') { arena = AK[pick.arena]; paintArena(); }
   if (k === 'pads') { clearInput(); size(); }
   if (T && state === 'pause') { if (k === 'a' || k === 'b') { statsEnd('quit'); startRound(); statsStart(); } said = ''; coach(); render(); }
-  if (k === 'a' && state === 'over' && net?.meReady) netHello(true);
-  menuRows(); const open = '.panel:not([hidden]) '; (document.querySelector(`${open}[data-set="${k}"][data-v="${v}"]:not(:disabled)`) || document.querySelector(open + '[data-set=step]'))?.focus({ preventScroll: true }); }
+  if (k === 'a' && state === 'over' && net?.meReady) netHello(true); if (k === 'a' && room) roomHello();
+  if (state === 'room') roomPage(); menuRows(); const open = '.panel:not([hidden]) '; (document.querySelector(`${open}[data-set="${k}"][data-v="${v}"]:not(:disabled)`) || document.querySelector(open + '[data-set=step]'))?.focus({ preventScroll: true }); }
 $('stage').addEventListener('click', e => { const b = e.target.closest('[data-set]'); if (b) choose(b.dataset.set, b.dataset.v); if (e.target.id === 'statsMore') { from = 'settings'; show('privacy'); }; });
 
 /* going from page to page */
@@ -56,7 +56,7 @@ $('privacyLine').hidden = !statsURL;
 $('firstBtn').onclick = openHero;
 $('go').onclick = () => { met(); if (pick.mode === 'online') return netLobby(); if (pick.mode === 'train' && pick.guide === 1) return startFirst(); T = pick.mode === 'train' ? newTraining(GUIDE[pick.guide]) : null; ladder = pick.mode === 'arcade' ? newLadder() : null; inRow = 0; startMatch(); };
 const leave = to => { statsEnd('quit'); netLeave(); joinCode = ''; ladder = T = null; wins = [0, 0]; round = 1; show(to); startRound(); };
-$('again').onclick = again; $('pause').onclick = togglePause; $('quit').onclick = () => leave('title'); $('change').onclick = () => leave('select');
+$('again').onclick = again; $('pause').onclick = togglePause; $('quit').onclick = () => room ? roomGiveUp() : leave('title'); $('change').onclick = () => leave('select');
 const muteText = () => $('mute').textContent = audio.muted ? 'Unmute' : 'Mute'; $('mute').onclick = () => { setMute(!audio.muted); muteText(); $('mute').blur(); }; muteText();
 /* the arrow keys move between buttons on every page */
 addEventListener('keydown', e => { const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code]; if (!d || state === 'fight' || e.ctrlKey || e.metaKey || e.altKey) return;

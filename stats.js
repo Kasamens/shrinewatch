@@ -10,7 +10,7 @@ const setStats = on => { try { localStorage.shrineStats = on ? 'on' : 'off'; } c
 const statsId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => (b % 36).toString(36)).join(''); // one per match, never used again
 let tally = null, inRow = 0; // the running match (online: with the host first, as in rollback.js), and how many were played before it without going back to the menu
 const newTallyRound = () => ({ frames: 0, first: null, lost: [0, 0], ults: [] });
-function statsStart() { const on = net?.on, zero = keys => Object.fromEntries(keys.map(k => [k, 0])); tally = null; if (!statsOn() || on && !net.statsId ) return;
+function statsStart() { const on = net?.on, zero = keys => Object.fromEntries(keys.map(k => [k, 0])); tally = null; if (watching || !statsOn() || on && !net.statsId ) return;
   tally = { id: on ? net.statsId : statsId(), mode: on ? 'online' : T?.first ? 'first' : pick.mode, run: on ? net.match - 1 : inRow, clans: on ? [...net.els] : g.p.map(p => p.clan), me: on ? net.side : 0, frames: 0, waits: 0, skipped: 0, n: [0, 1].map(() => zero(COUNTED)), x: [0, 1].map(() => zero(MORE)), rounds: [], now: newTallyRound(), draw: { last: 0, time: 0, n: 0, secTime: 0, secN: 0, secs: 0, slow: 0 } }; }
 /* a shot that switched its element after a perfect counter still counts as the throw it began as (was), so hits never outnumber throws */
 const thrownAs = (e, now = e.el) => e.was || now;

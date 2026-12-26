@@ -14,7 +14,7 @@ addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) retur
   if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) { if (state === 'fight' || state === 'pause') togglePause(); else if (e.code === 'Escape' && (state === 'select' || state === 'hero' || state === 'how' || state === 'settings' || state === 'install' || state === 'privacy')) $({ select: 'back', hero: 'heroBack', how: 'howBack', settings: 'setBack', privacy: 'privacyBack', install: 'appBack' }[state]).click(); else if (e.code === 'Escape' && state === 'online') $('onBack').click(); } return; }
   const k = who(e.code); if (!k || state !== 'fight') return; e.preventDefault(); if (!e.repeat) press(...k); });
 addEventListener('keyup', e => { const k = who(e.code); if (k) release(...k); });
-const stop = () => { if (net) clearInput(); else if (state === 'fight') togglePause(); };
+const stop = () => { if (net || watching) clearInput(); else if (state === 'fight') togglePause(); };
 addEventListener('blur', stop); document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, wakeAudio);
 

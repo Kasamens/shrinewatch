@@ -37,10 +37,10 @@ function hint() { if (!helped() || T || phase !== 'play') return; const p = g.p[
   const s = p.mix ? ulted > 1 || p.mix.b ? '' : p.mix.a ? 'Now a second element' : 'Pick two elements' : short ? 'Out of energy. Wait for the bars to refill' : p.ult >= 100 && ulted < 2 ? `Ultimate ready! ${touch ? 'Draw a circle' : 'Press Space'}` : ''; if (!s) return;
   const x = X(RULES.playerX[0]) + 44, y = v.y - 121, col = short && !p.mix ? '#ff8a5a' : '#ffd25a'; c.font = '600 26px "Pixelify Sans",monospace'; const w = Math.ceil(c.measureText(s).width) + 28;
   c.fillStyle = col; c.fillRect(x - 8, y - 4, 8, 8); c.fillRect(x, y - 22, w, 44); c.fillStyle = '#2b2636'; c.fillRect(x + 3, y - 19, w - 6, 38); label(c, s, x + 14, y + 8, 26, '#fff3d0', 'left'); }
-function hud() { hint();
+function hud() { hint(); const names = roomNames();
   for (const i of [0, 1]) { const p = g.p[i], E = EC[p.clan], f = CLANS[p.clan], x = i ? W - 24 : 24, d = i ? -1 : 1, al = i ? 'right' : 'left', full = p.ult >= 100;
     label(c, f.hero, x, 46, 38, E[0], al); const nw = c.measureText(f.hero).width + 14;
-    label(c, pick.mode === 'two' ? `player ${i + 1}` : i ? net ? 'friend' : 'rival' : 'you', x + d * nw, 46, 20, '#fff3d0', al); if (!full && !(T && touch)) label(c, f.name, x + d * 300, 106, 20, E[2], i ? 'left' : 'right');
+    label(c, names ? names[i] : pick.mode === 'two' ? `player ${i + 1}` : i ? net ? 'friend' : 'rival' : 'you', x + d * nw, 46, 20, '#fff3d0', al); if (!full && !(T && touch)) label(c, f.name, x + d * 300, 106, 20, E[2], i ? 'left' : 'right');
     if (!T) for (let k = 0; k < RULES.roundsToWin; k++) { const q = x + d * (292 + k * 28); c.fillStyle = INK; c.fillRect(q - 12, 22, 24, 24); c.fillStyle = k < wins[i] ? '#ffd25a' : '#4b4459'; c.fillRect(q - 7, 27, 14, 14); }
     bar(i ? x - 300 : x, 64, 300, 14, p.ult / 100, full && tick % 16 < 8 ? '#fff' : E[0], E[2], i);
     label(c, p.mix ? isHuman(i) ? p.mix.b ? superName(comboKey(p.mix.a, p.mix.b)) : p.mix.a ? p.mix.a === p.clan ? `${NAME(p.clan)} again: ${CLAN_SUPERS[p.clan].name}` : 'Pick a second element' : 'Pick two elements' : 'Calling the elements' : full ? 'Ultimate' + (isHuman(i) ? touch ? ': draw a circle' : pick.mode === 'two' ? (i ? ': Enter' : ': Q') : ': Space' : ' ready') : 'Ultimate', x, 108, 22, full ? '#ffd25a' : '#d8d2e2', al); }
@@ -48,12 +48,12 @@ function hud() { hint();
   const sd = g.t < RULES.suddenDeath; label(c, Math.ceil(g.t / 60), W / 2, 58, 56, sd ? '#ff6a4a' : '#fff3d0', 'center');
   const warn = g.shift < RULES.shiftWarn; bar(W / 2 - 96, 74, 192, 8, g.shift / RULES.shiftEvery, warn && tick % 14 < 7 ? '#fff' : '#ffb84a', '#ffe0a0');
   label(c, sd ? `Sudden death: damage x${sudden(g).toFixed(1)}` : warn ? 'Shrines are shifting!' : 'Next shrine shift', W / 2, 112, 22, sd ? '#ff9a7a' : '#fff3d0', 'center');
-  if (pick.mode !== 'two') compass();
+  if (pick.mode !== 'two' && !watching) compass();
 }
 const TIPS = ['Your own element twice makes your clan ultimate. It is faster than a combination.', 'Counter both halves of an ultimate, or the other half still hits.', 'Standing still guards your lane. It costs half a pip.', 'Watch the wind-up: it shows which element is coming.', 'Hit a rival who is winding up and the shot reaches the shrine too.', 'Hold a throw to break a guard.', 'Let a charge go just as it is full. Holding longer makes it weaker.', 'Charge the element of your own shrine in your lane: it is ready sooner.', 'Start a throw, then move, to fake them out.', 'Keep one pip back for a counter.'];
 const fit = (s, size) => { c.font = `600 ${size}px "Pixelify Sans",monospace`; return Math.min(size, size * (W - 50) / c.measureText(s).width); };
 function banner() { if (T && !(T.first && phase === 'done')) return; let s = '', sub = ''; c.save(); c.translate(0, (H - 720) / 2);
   if (phase === 'intro') { if (phaseT < 70) { s = ladder ? `Fight ${ladder.at + 1}, round ${round}` : `Round ${round}`; sub = `${CLANS[g.p[0].clan].hero} v ${CLANS[g.p[1].clan].hero}`; } else s = 'Fight!'; label(c, TIPS[(round - 1 + (ladder ? ladder.at * 2 : 0)) % TIPS.length], W / 2, 480, fit(TIPS[(round - 1 + (ladder ? ladder.at * 2 : 0)) % TIPS.length], 28), '#fff3d0', 'center'); }
-  if (phase === 'done') { s = g.over === 2 ? 'Double break' : pick.mode === 'two' ? `Player ${g.over + 1} takes it` : g.over ? 'Round lost' : 'Round won'; sub = g.t <= 0 ? 'Time up: most shrine health wins' : 'Two shrines broken'; }
+  if (phase === 'done') { s = g.over === 2 ? 'Double break' : watching ? `${watching.names[g.over]} takes it` : pick.mode === 'two' ? `Player ${g.over + 1} takes it` : g.over ? 'Round lost' : 'Round won'; sub = g.t <= 0 ? 'Time up: most shrine health wins' : 'Two shrines broken'; }
   if (!s) { c.restore(); return; } c.fillStyle = INK; c.fillRect(0, 296, W, 136); c.fillStyle = '#ffb84a'; c.fillRect(0, 302, W, 4); c.fillRect(0, 422, W, 4);
   label(c, s, W / 2, sub ? 368 : 388, fit(s, 72), '#fff3d0', 'center'); if (sub) label(c, sub, W / 2, 408, 28, '#ffd25a', 'center'); c.restore(); }
