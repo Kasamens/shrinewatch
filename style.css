@@ -109,7 +109,7 @@ body.training:not(.first) #mp{display:none}[data-set=turn]{min-width:44px;paddin
 @container (max-height:480px) and (orientation:landscape){#install .body{gap:10px;padding-top:2px}#install p{max-width:none}#steps ol,#steps ul{gap:8px;max-width:none}#steps li{font-size:17.5px;padding:4px 12px}#steps ol li:before{font-size:21px}}
 
 /* rooms */
-#onChoose p+#openRoom{margin-top:0}#onChoose .send+p{margin-top:14px}
+#onChoose .send+p{margin-top:14px}
 #roomCode{font:700 1em/1 "Barlow Condensed",sans-serif;letter-spacing:2px;color:var(--paper);text-shadow:none;white-space:nowrap}#room header{justify-content:space-between}#roomSend{display:flex;flex-wrap:wrap;gap:8px}#roomSend button{font-size:17px;min-height:44px;padding:4px 14px}
 #roomNews{font-size:22px;min-height:1.35em;color:var(--hot)}.inRoom{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
 #people{list-style:none;padding:0;display:grid;gap:8px}#people li{margin:0;display:flex;gap:10px;align-items:center;background:#2b2636;border:3px solid #3b3548;padding:8px 12px}#people li.ready{border-color:var(--hot)}#people img{width:28px;height:28px;image-rendering:pixelated;flex:none}#people b{font:600 22px/1.1 "Pixelify Sans",monospace;color:var(--paper);white-space:nowrap}#people span{margin-left:auto;text-align:right;opacity:.9}

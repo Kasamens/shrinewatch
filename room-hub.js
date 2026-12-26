@@ -2,7 +2,8 @@
    It runs in the browser of the room's owner. It knows nothing of the page or the network: messages come in through
    hear(), and go out through the function it was given. room.js is the other half, on every member's device.
 
-   Members press "ready"; the first two in line fight. The winner stays, the loser goes to the end of the line.
+   Everyone is in line unless they are AFK. Members press "ready"; the first two in line fight. The winner stays, the
+   loser goes to the end of the line.
 
    The record (log) of a fight is a list of runs [presses, frames]: both fighters' presses as one number, and for how many
    frames they stayed the same. [-1, round] starts a round. The rules of the game contain no chance, so whoever plays
@@ -20,7 +21,7 @@ const ROOM_TIMES = {
   goneInFight: 120 * SECONDS,
   connect: 45 * SECONDS,      // for two fighters to find each other
   broken: 3 * SECONDS,        // one fighter lost the other: does the other one still have a result?
-  skip: 30 * SECONDS,         // the opponent is ready, others are waiting: then you lose your turn
+  skip: 30 * SECONDS,         // the opponent is ready, others are waiting: then you are set to AFK
 };
 
 const cleanName = text => String(text ?? '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, NAME_LENGTH);
@@ -85,7 +86,7 @@ class RoomHub {
       if (why) return this.send({ to: id, t: 'no', why });
       member = { id, name: '', el: 'fire', ready: false, wins: this.oldWins[id] || 0 };
       this.members.push(member);
-      if (this.members.length <= 2) this.line.push(id); // the first two want to fight, whoever comes later can choose
+      this.line.push(id);
       this.changed = true;
     }
     member.seen = this.now;
@@ -95,6 +96,7 @@ class RoomHub {
     member.el = el;
   }
 
+  /* Out of line is what the players see as AFK. */
   setLine(member, on) {
     const at = this.line.indexOf(member.id);
     if (on && at < 0) this.line.push(member.id);
@@ -129,9 +131,8 @@ class RoomHub {
     const slow = a.ready ? b.id : b.ready ? a.id : null;
     if (slow !== this.slow?.id) this.slow = slow && { id: slow, since: this.now };
     else if (slow && this.line.length > 2 && this.now - this.slow.since > ROOM_TIMES.skip) {
-      this.line = [...this.line.filter(id => id !== slow), slow];
+      this.setLine(this.member(slow), false); // probably away. The AFK button brings them back
       this.slow = null;
-      this.changed = true;
     }
   }
 

@@ -10,7 +10,7 @@ const isRoomCode = code => code[0] === '0'; // match codes never start with 0, s
 const newRoomCode = () => '0' + newCode().slice(1);
 const RUN_FRAMES = 12;         // the fighter sends the record in pieces of a fifth of a second
 const WATCH = { start: 18, hurry: 60, jump: 240, rest: 24 }; // frames in hand: to begin with, to play at double speed, to skip ahead, and after skipping
-const OWNER_SILENT = 12000, OWNER_GONE = 120000;
+const OWNER_SILENT = 12000, OWNER_GONE = 120000, EMPTY_AFTER = 8000;
 
 /* `room` and `watching` are declared in state.js.
    room:      code, me (my id), line (the connection to the relay), hub (only at the owner's), state (the newest from the owner),
@@ -45,12 +45,16 @@ function setName() {
 
 /* ---------- opening, joining and leaving ---------- */
 
+let lastRoom = null; // { code, me } of the room I was in last, for the way back
+
 function roomOpen(code, asOwner) {
+  const before = lastRoom?.code === code ? lastRoom : null; // coming back: keep my place in the owner's books
   roomLeave();
   netLeave();
   ladder = T = null;
-  const me = [...crypto.getRandomValues(new Uint8Array(10))].map(b => (b % 36).toString(36)).join('');
-  room = { code, me, line: null, hub: null, state: null, heardAt: performance.now(), renewedAt: performance.now(), note: asOwner ? 'Opening the room...' : 'Looking for the room...', fight: 0, feed: null, log: null, skipped: 0 };
+  const me = before?.me || [...crypto.getRandomValues(new Uint8Array(10))].map(b => (b % 36).toString(36)).join('');
+  lastRoom = { code, me };
+  room = { code, me, back: !!before, openedAt: performance.now(), line: null, hub: null, state: null, heardAt: performance.now(), renewedAt: performance.now(), note: asOwner ? 'Opening the room...' : 'Looking for the room...', fight: 0, feed: null, log: null, skipped: 0 };
   room.stop = every(roomTick, 250); // keeps its pace on a covered page
   if (asOwner) roomOwn();
   roomConnect();
@@ -116,7 +120,14 @@ function roomQuit(note = '') {
   joinCode = '';
   show('online');
   netShow('choose', note);
+  $('returnRoom').hidden = !lastRoom;
   if (fighting) startRound(); // the fight behind the menus
+}
+
+/* The room I left, under the same code. */
+function roomReturn() {
+  if (net) { statsEnd('quit'); netLeave(); }
+  if (lastRoom) roomOpen(lastRoom.code, false);
 }
 
 function roomTick() {
@@ -130,12 +141,17 @@ function roomTick() {
   // A phone may keep a dead connection that looks alive, so after a silence a new one is made
   if (!document.hidden && !alone && silence > OWNER_SILENT && now - room.renewedAt > OWNER_SILENT) roomConnect();
   if (room.hub) return;
+  if (roomEmpty()) roomPage();
   if (state === 'room' && silence > OWNER_SILENT) {
     room.note = room.state ? 'No word from the owner of the room. Still trying...' : 'No room with this code right now. Is it open on your friend\'s device? Still trying...';
+    if (roomEmpty()) room.note = 'Nobody is in this room any more. You can open it again.';
     roomPage();
   }
   if (silence > OWNER_GONE && !net?.on) roomQuit(room.state ? 'The room was closed.' : 'That room was not found.');
 }
+
+/* I was here before, and nobody answers now: everyone else has left too. */
+const roomEmpty = () => room.back && !room.hub && !room.state && performance.now() - room.openedAt > EMPTY_AFTER;
 
 /* The owner left: the member who has been there longest carries on under the same code. */
 function roomPassOn() {
@@ -177,7 +193,8 @@ const memberOf = id => room.state?.members.find(m => m.id === id);
 function roomChanged() {
   const match = room.state?.match;
   if (match && (match.a === room.me || match.b === room.me)) {
-    if (match.n > room.fight) roomFight(match);
+    if (match.n > room.fight && !match.begun) roomFight(match);
+    else if (match.n > room.fight) { room.fight = match.n; roomSay({ t: 'broken', n: match.n }); } // I came back too late for it
     if (room.feed?.n === match.n && match.length < room.feed.sent) { room.feed.sent = match.length; roomFeed(); } // a new owner, or something got lost
   } else if (match?.begun) {
     if (room.log?.n !== match.n) room.log = { n: match.n, runs: [], match, names: matchNames(match) };
@@ -374,12 +391,12 @@ function roomNames() {
 /* What the two buttons at the bottom right do now: [action, label, disabled]. */
 function roomButtons() {
   const { state: S, me } = room, place = S?.line.indexOf(me) ?? -1, watchable = S?.match?.begun && S.match.a !== me && S.match.b !== me;
-  if (!S || !memberOf(me)) return [null, ['none', 'Fight', true]];
-  const watch = ['watch', 'Watch'];
-  if (place < 0) return watchable ? [['join', 'Join the line'], watch] : [null, ['join', 'Join the line']];
-  const step = ['stepOut', 'Just watch'];
-  if (watchable) return [step, watch];
+  if (roomEmpty()) return [null, ['reopen', 'Open it again']];
+  if (!S || !memberOf(me)) return [null, ['none', 'Ready', true]];
+  const step = place < 0 ? ['join', 'AFK', false, true] : ['stepOut', 'AFK', false, false]; // a switch: the last one says whether it is on
+  if (watchable) return [step, ['watch', 'Watch']];
   if (S.match) return [null, ['none', 'Connecting...', true]];
+  if (place < 0) return [step, ['none', 'Ready', true]];
   if (place > 1) return [step, ['none', `Number ${place + 1} in line`, true]];
   if (S.line.length < 2) return [step, ['none', 'Ready', true]];
   return [step, memberOf(me).ready ? ['unready', 'Not yet'] : ['ready', 'Ready']];
@@ -394,14 +411,14 @@ function roomNews() {
   const ended = !last ? '' : last.winner === null || !Array.isArray(last.names) ? 'The last fight broke off. ' : last.winner === 2 ? 'The last fight was a draw. '
     : `${cleanName(last.names[last.winner])} beat ${cleanName(last.names[1 - last.winner])}${last.score ? ` ${last.score[last.winner]} to ${last.score[1 - last.winner]}` : ''}. `;
   if (S.members.length < 2) return 'Send your friends the link, then come back and keep this page open.';
-  if (line.length < 2) return ended + 'Two people need to be in line for a fight.';
+  if (line.length < 2) return ended + 'A fight needs two people who are not AFK.';
   return `${ended}Next: ${name(line[0])} v ${name(line[1])}. It starts when both are ready.`;
 }
 
 function memberStatus(m) {
   const { match, line } = room.state, place = line.indexOf(m.id);
   if (match && (match.a === m.id || match.b === m.id)) return 'Fighting';
-  if (place < 0) return 'Watching';
+  if (place < 0) return 'AFK';
   if (!match && place < 2) return m.ready ? 'Ready' : 'Up next';
   return `Number ${place + 1} in line`;
 }
@@ -428,6 +445,7 @@ function roomPage() {
     button.dataset.act = use[0];
     button.textContent = use[1];
     button.disabled = !!use[2];
+    if (use.length > 3) button.setAttribute('aria-pressed', use[3]); else button.removeAttribute('aria-pressed');
   }
 }
 
@@ -436,6 +454,7 @@ const ROOM_ACTIONS = {
   stepOut: () => roomSay({ t: 'line', on: false }),
   ready: () => roomSay({ t: 'ready', on: true }),
   unready: () => roomSay({ t: 'ready', on: false }),
+  reopen: () => roomOpen(room.code, true),
   watch: () => { room.skipped = 0; roomChanged(); },
 };
 $('roomSecond').onclick = $('roomMain').onclick = event => { play('ui'); ROOM_ACTIONS[event.currentTarget.dataset.act]?.(); };
@@ -445,11 +464,33 @@ $('nickOk').onclick = setName;
 $('nickBack').onclick = () => myName ? show('room') : roomQuit();
 $('nickText').maxLength = NAME_LENGTH;
 $('nickText').onkeydown = event => { if (event.key === 'Enter') setName(); };
+$('returnRoom').onclick = roomReturn;
 $('openRoom').onclick = () => roomOpen(newRoomCode(), true);
 $('roomSend').onclick = event => { const button = event.target.closest('[data-send]'); if (button) sendLink(button); };
 
-/* Closed the page: tell the others at once. A page the browser brings back from its memory starts afresh. */
+/* Closed the page, or the phone put it aside: tell the others at once. When the page comes back, or is loaded again in the
+   same tab, it starts afresh and goes straight back into the room. */
+const RETURN_WITHIN = 10 * 60000;
 let closedInRoom = false;
-addEventListener('pagehide', () => { if (room) { closedInRoom = true; roomLeave(); } });
-addEventListener('pageshow', event => { if (event.persisted && closedInRoom) location.reload(); });
-document.addEventListener('visibilitychange', () => { if (room && !document.hidden) { roomHello(); if (!room.line?.up) roomConnect(); } });
+addEventListener('pagehide', () => {
+  if (!room) return;
+  closedInRoom = true;
+  try { sessionStorage.esRoom = JSON.stringify({ code: room.code, me: room.me, at: Date.now() }); } catch { }
+  roomLeave();
+});
+const startAfresh = () => { if (closedInRoom) location.reload(); };
+addEventListener('pageshow', startAfresh);
+addEventListener('load', () => {
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.esRoom || 'null'); sessionStorage.removeItem('esRoom'); } catch { }
+  if (!online || !kept || !isRoomCode(String(kept.code)) || !/^\d{6}$/.test(kept.code) || Date.now() - kept.at > RETURN_WITHIN) return;
+  if (joinCode && joinCode !== kept.code) return; // another invitation
+  lastRoom = { code: kept.code, me: String(kept.me) };
+  pick.mode = 'online';
+  roomReturn();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (closedInRoom) return startAfresh();
+  if (room) { roomHello(); if (!room.line?.up) roomConnect(); }
+});
