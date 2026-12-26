@@ -1,5 +1,6 @@
 /* Everything drawn on top of the fight: names, bars, clock, controls, round banner, ultimate cut-in. */
 const helped = () => isHuman(0) && pick.mode !== 'two' && !net && (!!T || brains[1].level === 0); // light up the right counter
+const ROW4 = ['water', 'air', 'earth', 'fire']; // the elements at the bottom, when there are no controls on the right
 const ARROW = { fire: 0, earth: 1, water: 2, air: 3 }; // quarter turns, 0 = right
 function arrow(x, y, turn, col, big = 0) { c.save(); c.translate(x, y); c.rotate(turn * Math.PI / 2 - (touch && !big ? Math.PI / 4 : 0)); if (big) c.scale(big, big); c.fillStyle = col; for (const [a, b, w, h] of [[-9, -2, 12, 4], [3, -8, 3, 16], [6, -5, 3, 10], [9, -2, 3, 4]]) c.fillRect(a, b, w, h); c.restore(); }
 /* the joystick on the left and the four buttons on the right, laid out like the arrow keys */
@@ -20,10 +21,17 @@ function pads(inc) { const P = padSpot(); c.save(); stick(W / $('stage').clientW
     if (pick.pads === 0) { if (on || inc && inc.includes(e)) { c.fillStyle = on ? '#fff' : '#ffd25a'; c.fillRect(x - 30, y - 30, 60, 60); c.fillStyle = '#2b2636'; c.fillRect(x - 26, y - 26, 52, 52); } if (low) c.globalAlpha = .45; icon(c, e, x, y, 44); arrow(P.x + a * 36, P.y + b * 36, ARROW[e], EC[e][2], 1.2); c.globalAlpha = 1; continue; } // swiping: a guide, not buttons
     c.fillStyle = inc && inc.includes(e) ? '#ffd25a' : on ? '#fff' : INK; c.fillRect(x - 42, y - 42, 84, 84); c.fillStyle = on ? EC[e][1] : '#2b2636'; c.fillRect(x - 37, y - 37, 74, 74); icon(c, e, x, y, 56); if (low) { c.fillStyle = '#17141f99'; c.fillRect(x - 37, y - 37, 74, 74); } }
   c.restore(); }
+/* the finger of fingerAt (training.js): it swipes from the middle to an element, or taps the button. x, y = its tip */
+function finger({ el, t }) { const P = padSpot(), four = padsOn(), [a, b] = { air: [0, -1], fire: [1, 0], earth: [0, 1], water: [-1, 0] }[el], go = calm ? 1 : Math.min(1, Math.max(0, (t - .15) / .35)), k = go * go * (3 - 2 * go), taps = four ? pick.pads === 1 : true;
+  const x0 = four ? P.x : W / 2 + (ROW4.indexOf(el) - 1.5) * 72 + 11, y0 = four ? P.y : H - 40, x = x0 + (four ? a * P.r * (taps ? 1 : k) : 0), y = y0 + (four ? b * P.r * (taps ? 1 : k) : 0) + (taps ? (1 - k) * -30 : 0);
+  c.save(); c.globalAlpha = Math.min(1, t / .1, (1 - t) / .12);
+  if (!taps) for (let n = 0; n < 6; n++) { c.fillStyle = EC[el][n % 2 ? 2 : 0]; const q = n / 6 * k, s = 6 + n; c.fillRect(x0 + (x - x0) * q / (k || 1) - s / 2, y0 + (y - y0) * q / (k || 1) - s / 2, s, s); }
+  c.imageSmoothingEnabled = false; c.translate(Math.round(x), Math.round(y)); if (!four) c.scale(1, -1); c.drawImage(IMG.finger, -32, -4, 96, 96); c.restore(); // at the bottom edge the hand comes from above
+  }
 function compass() { const L = T && lesson(T), near = helped() && g.shots.filter(s => s.o === 1 && !s.hit && s.lane === g.p[0].lane).sort((a, b) => a.x - b.x)[0], inc = L?.lit ? L.lit(g) : near && [near, ...(near.pair ? [mateOf(g, near)] : [])].filter(Boolean).map(s => answerTo(s.el)) || T?.first && !lesson(T)?.real && g.p[1].wind && g.p[1].lane === g.p[0].lane && [answerTo(g.p[1].wind)]; // both answers light up against a combination
- 
-  if (padsOn()) return pads(inc); c.save(); c.translate(W / 2, H - 40);
-  ['water', 'air', 'earth', 'fire'].forEach((e, n) => { const x = (n - 1.5) * 72, y = 0, on = held[0] === e, low = g.p[0].energy < 1, tip = inc && inc.includes(e); c.fillStyle = tip ? '#ffd25a' : on ? '#fff' : INK; c.fillRect(x - 33, y - 24, 66, 48); c.fillStyle = '#2b2636'; c.fillRect(x - 29, y - 20, 58, 40); icon(c, e, x + 11, y, 36); arrow(x - 17, y, ARROW[e], EC[e][2]); if (low) { c.fillStyle = '#17141f99'; c.fillRect(x - 29, y - 20, 58, 40); } }); c.restore(); }
+  const F = touch && phase === 'play' && T && g.p[0].energy >= 1 && !Object.values(fingers).some(f => !f.stick) && fingerAt(T, inc || null), show = F && F.t > .45 && F.t < .8 ? [F.el] : inc;
+  if (padsOn()) { pads(show); if (F) finger(F); return; } c.save(); c.translate(W / 2, H - 40);
+  ROW4.forEach((e, n) => { const x = (n - 1.5) * 72, y = 0, on = held[0] === e, low = g.p[0].energy < 1, tip = show && show.includes(e); c.fillStyle = tip ? '#ffd25a' : on ? '#fff' : INK; c.fillRect(x - 33, y - 24, 66, 48); c.fillStyle = '#2b2636'; c.fillRect(x - 29, y - 20, 58, 40); icon(c, e, x + 11, y, 36); arrow(x - 17, y, ARROW[e], EC[e][2]); if (low) { c.fillStyle = '#17141f99'; c.fillRect(x - 29, y - 20, 58, 40); } }); c.restore(); if (F) finger(F); }
 /* a short hint beside a beginner's own fighter: when they keep throwing without energy, and until they have launched two ultimates */
 function hint() { if (!helped() || T || phase !== 'play') return; const p = g.p[0], v = view[0], short = v.lack > 1 && tick - v.lackAt < 120;
   const s = p.mix ? ulted > 1 || p.mix.b ? '' : p.mix.a ? 'Now a second element' : 'Pick two elements' : short ? 'Out of energy. Wait for the bars to refill' : p.ult >= 100 && ulted < 2 ? `Ultimate ready! ${touch ? 'Draw a circle' : 'Press Space'}` : ''; if (!s) return;

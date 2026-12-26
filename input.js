@@ -6,7 +6,8 @@ for (const k in ARROWS) { KEYS1[k] = [0, ARROWS[k]]; KEYS2[k] = [1, ARROWS[k]]; 
 const buf = [{}, {}], held = [null, null], thrown = [null, null];
 const press = (i, k) => { if (state !== 'fight') return; if (THROW[k]) { held[i] = thrown[i] = k; return; } buf[i][k] = 9; if (k === 'up') buf[i].down = 0; if (k === 'down') buf[i].up = 0; };
 const release = (i, k) => { if (held[i] === k) held[i] = null; };
-const clearInput = () => { for (const i of [0, 1]) { buf[i] = {}; held[i] = thrown[i] = null; } };
+let tapped = null; // a tap on an element that waits, because a second tap would make it the ultimate
+const clearInput = () => { tapped = null; for (const i of [0, 1]) { buf[i] = {}; held[i] = thrown[i] = null; } };
 function human(i) { const b = buf[i], r = { throw: thrown[i], hold: held[i] }; thrown[i] = null; for (const k of ['up', 'down', 'ult']) { r[k] = b[k] > 0; if (b[k] > 0) b[k]--; } return r; }
 const who = code => (pick.mode === 'two' ? KEYS2 : KEYS1)[code];
 addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -32,13 +33,24 @@ addEventListener('pointermove', e => { const f = fingers[e.pointerId]; if (!f ||
   if (ultReady(f.i) || f.k === 'ult') trail(x, y);
   if ((f.k === 'up' || f.k === 'down') && Math.hypot(f.cx - f.x, f.cy - f.y) > 96) { const i = f.i; Object.assign(f, newStroke(x, y, performance.now()), { i }); } }); // keep sliding to hop again
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { const f = fingers[e.pointerId]; if (!f) return; delete fingers[e.pointerId]; if (f.pad) { release(0, f.pad); return; } const k = n === 'pointerup' && !f.stick && strokeEnd(f), now = performance.now(); if (k) swiped(f, k);
-  if (n === 'pointerup' && !k && !f.k && !f.used && f.len < 14 && now - f.t0 < 260) { if (now - lastTap[f.i] < 340) { press(f.i, 'ult'); lastTap[f.i] = 0; } else lastTap[f.i] = now; } // double tap also fires the ultimate
+  const still = n === 'pointerup' && !k && !f.k && !f.used && f.len < 14, el = still && elementAt(f.x, f.y);
+  if (el && !ultReady(0)) { if (now - f.t0 < SLOW) tap(el); lastTap[0] = 0; }
+  else if (still && now - f.t0 < 260) { const twice = now - lastTap[f.i] < TWICE, other = tapped && el && el !== tapped.el; if (other) tap(tapped.el); // two different elements are two throws
+    if (twice && !other) { press(f.i, 'ult'); lastTap[f.i] = 0; tapped = null; } // double tap also fires the ultimate
+    else { lastTap[f.i] = now; if (el) tapped = { el, at: now + TWICE }; } }
+  else if (el && now - f.t0 < SLOW) tap(el);
   if (k || f.k) release(f.i, k || f.k); });
 const push = (f, x, y) => { const k = stickMove(f.stick, x, y, performance.now()); if (k) { f.used = true; press(0, k); } };
-const settle = () => { for (const id in fingers) { const f = fingers[id], t = performance.now(); if (f.pad) continue; if (f.stick) { push(f, f.stick.cx, f.stick.cy); continue; } const k = strokeRead(f, t, ultReady(f.i)); if (k) swiped(f, k); } };
+const settle = () => { if (tapped && performance.now() >= tapped.at) tap(tapped.el); for (const id in fingers) { const f = fingers[id], t = performance.now(); if (f.pad) continue; if (f.stick) { push(f, f.stick.cx, f.stick.cy); continue; } const k = strokeRead(f, t, ultReady(f.i)); if (k) swiped(f, k); } };
 const steady = () => { for (const id in fingers) if (fingers[id].stick) fingers[id].stick.at = Infinity; }; // the right thumb is busy: no repeat hops, they would cancel the throw
 const toss = k => { steady(); press(0, k); };
-const swiped = (f, k) => { if (!padsOn() || k === 'ult') press(f.i, k); else if (pick.pads === 0) toss(k); }; // with the buttons on, a stroke in the middle can only be the ultimate
+/* a tap on one of the elements on the screen throws it. With a full bar it waits for a second tap first */
+const TWICE = 340, SLOW = 600;
+function elementAt(x, y) { if (pick.mode === 'two') return null; const z = W / $('stage').clientWidth;
+  if (padsOn()) { const P = padSpot(); return pick.pads === 0 ? padAt(x * z - P.x, y * z - P.y, P.r) : null; }
+  const n = Math.floor((x * z - W / 2) / 72 + 2); return y * z > H - 76 && ROW4[n] || null; }
+const tap = k => { tapped = null; toss(k); release(0, k); };
+const swiped = (f, k) => { tapped = null; if (!padsOn() || k === 'ult') press(f.i, k); else if (pick.pads === 0) toss(k); }; // with the buttons on, a stroke in the middle can only be the ultimate
 const trail = (x, y) => { const z = W / $('stage').clientWidth; add({ t: 'd', x: x * z, y: y * z, vx: 0, vy: 0, s: 10, col: '#ffd25a', l: 22 }); };
 document.addEventListener('touchmove', e => { if (state === 'fight') e.preventDefault(); }, { passive: false });
 addEventListener('contextmenu', e => { if (state === 'fight') e.preventDefault(); });

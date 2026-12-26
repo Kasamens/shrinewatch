@@ -48,6 +48,7 @@ When clan, element and shrine all match, the gold moment lasts `homeCharge` fram
 - Shrines: "Free Dark Crystal Shrine" by Frakassets, CC BY 4.0. Recoloured into four elements.
 - Arena, ledges, plinths: "Background Ruined Temple" by Szadi Art, https://szadiart.itch.io/ , free for commercial use, do not resell. Cut up and tinted.
 - Magic and element icons: "Pixel Magic Effects" by Foozle, https://foozlecc.itch.io/ , CC0.
+- Pointing finger: "pointer" from Pixelarticons by halfmage, MIT (`assets/finger-LICENSE.txt`). `pack-finger.py` fills it and gives it the game's colours.
 - Music: "Battle Theme A" by cynicmusic, CC0. Sounds: Kenney and OpenGameArt/Freesound authors, CC0.
 - Fonts: Pixelify Sans and Barlow Condensed, OFL, from Google Fonts.
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . Keep these credits if you share the game.
@@ -75,6 +76,8 @@ With a full bar, the ultimate button opens a call (`mix` in sim.js) and two diff
 - `Steady` (second number of each list in `think`) is the step after Gentle: waits only a little less than Gentle between throws, but counters and dodges more, and more often picks the best element. Simulated beginners win about 9 of 10 matches on Gentle and 6 of 10 on Steady.
 - `Sharp` (third number) is the step after Steady: it waits less than Steady, reacts sooner and picks the best element twice as often. Simulated beginners win about 1 match in 10, practised players about 2 in 3. The fight behind the title screen is played by two Fierce computers.
 - First fight: `FIRST` in `training.js`, started by `startFirst` and ended by `firstOver` in `match.js`. The title screen leads with it until it is won or another mode is started (`newcomer` in `state.js`, `localStorage.esMet`). Also under Training, "Start with". The match stats count it as its own mode, `first`.
+- Learning to throw: in the first fight Skip stays hidden until the player has thrown once (`T.threw`). On touch screens a finger shows how, in the lessons about throwing and later in the first fight after five seconds without a throw (`fingerAt` in `training.js`, `finger` in `hud.js`).
+- Taps: a tap on any element on the screen throws it, in every control scheme (`elementAt` and `tap` in `input.js`). With a full bar it waits `TWICE` milliseconds, because a second tap there makes it the ultimate. Only a swipe or the four buttons can charge.
 - Slow motion: `slow` and `late` in `state.js`. `update()` runs one step of the rules in three screen frames and drawing fills the gaps. Online only after the round is decided.
 - Ultimate sounds: `LAUNCH`, `LAND` and `layer()` in `fx.js` stack the same free recordings through a compressor and duck the music.
 - Vibration: `buzz()` in `fx.js`, only where the browser has it. No iPhone browser does, and Apple closed the known workaround in iOS 26.5.

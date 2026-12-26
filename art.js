@@ -3,7 +3,7 @@ const INK = '#17141f', EC = { // element colours for text, bars and sparks: main
   fire: ['#ff7a2e', '#a83218', '#ffd27a'], water: ['#4fb0ff', '#1f58a8', '#c4ecff'], air: ['#7fe3b4', '#23795c', '#e0fff0'], earth: ['#d9a05a', '#754a26', '#f6dcae'] };
 const ARENAS = { dusk: ['Dusk', '#ff9a6e', 0.62], day: ['Day', '#fff3dc', 0.12], night: ['Night', '#6479c4', 0.82] };
 const IMG = {}; let imagesLeft = 0; const onArt = [];
-for (const n of [...ELEMENTS, 'magic', 'super', 'meteor', 'own', 'crystals', 'stone', 'temple1', 'temple2', 'temple3', 'temple4']) { imagesLeft++; const im = IMG[n] = new Image(); im.onload = () => { if (!--imagesLeft) onArt.forEach(f => f()); }; im.src = `assets/${n}.png`; }
+for (const n of [...ELEMENTS, 'magic', 'super', 'meteor', 'own', 'crystals', 'stone', 'finger', 'temple1', 'temple2', 'temple3', 'temple4']) { imagesLeft++; const im = IMG[n] = new Image(); im.onload = () => { if (!--imagesLeft) onArt.forEach(f => f()); }; im.src = `assets/${n}.png`; }
 
 function frame(c, sheet, anim, n, x, y, scale, flip, white) { // x, y = feet for fighters, centre for magic
   const f = SPR[sheet][anim][Math.max(0, Math.min(SPR[sheet][anim].length - 1, n | 0))]; if (!f || !f[2]) return;

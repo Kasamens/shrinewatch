@@ -95,8 +95,9 @@ function fillHow() { const pic = Object.fromEntries(ELEMENTS.map(e => [e, `<img 
 
 /* training: the lesson card, and the settings on the pause screen */
 let said = '';
+/* a new player can only skip once they have thrown something */
 function coach() { const L = lesson(T), more = !L && T.course === 'basic', text = T.tip && !T.done ? T.tipText : L ? (touch && (padsOn() && (pick.pads ? L.tap : L.slide) || L.swipe) || (L.key.call ? L.key(g.p[0].clan) : L.key)) : T.rival === 'fights' ? 'Your rival fights back. Shrines repair themselves.'  : more ? 'Practise freely here, or go on to the advanced lessons.' : 'Try anything. Shrines repair themselves.', head = L ? `${T.step + 1} of ${lessons(T).length}: ${L.name}`  : { basic: 'Basics done', advanced: 'Advanced done', free: 'Free practice' }[T.course], note = L ? (T.done ? 'Done!' : `${T.count} of ${L.need}`) : '';
-  const now = head + text + note; if (now === said) return; said = now; $('ch').textContent = head; $('ct').textContent = text; $('cn').textContent = note; $('coach').classList.toggle('done', !!T.done); $('skip').textContent = more ? 'Advanced' : 'Skip'; $('skip').hidden = !more && (!L || !!L.real); $('swap').hidden = T.first; }
+  const skip = more || L && !L.real && (!T.first || T.threw), now = head + text + note + skip; if (now === said) return; said = now; $('ch').textContent = head; $('ct').textContent = text; $('cn').textContent = note; $('coach').classList.toggle('done', !!T.done); $('skip').textContent = more ? 'Advanced' : 'Skip'; $('skip').hidden = !skip; $('swap').hidden = T.first; }
 $('skip').onclick = () => { $('skip').blur(); if (!lesson(T)) { T.course = 'advanced'; toStep(T, 0); } else { if (tally) tally.skipped++; toStep(T, T.step + 1); } coach(); };
 $('swap').onclick = () => { $('swap').blur(); togglePause(); };
 /* what the pause page adds in training: both fighters, the lesson, and for free practice how the rival behaves */
