@@ -36,7 +36,7 @@ The computer decides in `think` (`b.sw`, `b.swAt`) and sometimes answers the ele
 
 ## The shrine charge
 
-Charging the element of your own shrine in the lane you stand in takes `shrineCharge` (3/4) of `chargeTime`: 20 frames instead of 26. `chargeNeed` in sim.js works it out once, when the wind-up starts (`p.need`), so a shrine shift in mid-charge changes nothing. `boosted(p)` says that a shrine is helping; `lending` in draw.js and `lend` in reactions.js show it. The computer charges more often there, likes such lanes, and answers or guards against a rival who does it (`think`).
+Charging the element of your own shrine in the lane you stand in takes `shrineCharge` (3/4) of `chargeTime`: 20 frames instead of 26. `chargeNeed` in sim.js works it out once, when the wind-up starts (`p.need`), so a shrine shift in mid-charge changes nothing. `boosted(p)` says that a shrine is helping; `lending` in draw.js and `lend` in reactions.js show it, but only once the wind-up is over and the throw is really being charged, so a quick throw never glows. The computer charges more often there, likes such lanes, and answers or guards against a rival who does it (`think`).
 `throwCap` is the most one throw does to a shrine before sudden death, so that none breaks a full one alone, not even with Kajin's burn. Ultimates are not capped.
 
 ## The perfect charge

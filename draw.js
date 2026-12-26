@@ -1,8 +1,8 @@
 /* Draws one frame of the fight: arena, shrines, fighters, shots, effects. */
 /* ---------- drawing ---------- */
-/* a shrine that helps its fighter charge: the crystal shines and grows until the charge is ready (sparks: see lend in reactions.js) */
-const lends = (i, l) => phase === 'play' && g.p[i].lane === l && boosted(g.p[i]) && g.p[i].charge < g.p[i].need + goldTime(g.p[i]);
-function lending(p, el, x, y, t) { const k = Math.min(1, (p.wt + p.charge) / (THROW[p.wind].start + p.need)), beat = calm ? .5 : .5 + .5 * Math.sin(tick / 3); c.save(); c.globalCompositeOperation = 'lighter';
+/* a shrine that helps its fighter charge: once the wind-up is over and the throw is really being charged, the crystal shines and grows until the charge is ready (sparks: see lend in reactions.js) */
+const lends = (i, l) => phase === 'play' && g.p[i].lane === l && boosted(g.p[i]) && g.p[i].charge > 0 && g.p[i].charge < g.p[i].need + goldTime(g.p[i]);
+function lending(p, el, x, y, t) { const k = Math.min(1, p.charge / p.need), beat = calm ? .5 : .5 + .5 * Math.sin(tick / 3); c.save(); c.globalCompositeOperation = 'lighter';
   c.globalAlpha = .55 + .35 * beat; crystal(c, el, x, y, t, 96 * (1.05 + .1 * k)); c.globalAlpha = .25 + .25 * k; crystal(c, el, x, y, t, 96 * (1.35 + .35 * k + .08 * beat)); c.restore(); }
 let bg, bgFor, mood = 0;
 function paintArena() { if (imagesLeft) return; bg = document.createElement('canvas'); bg.width = Math.min(1800, cv.width || W); bg.height = Math.round(bg.width * H / W); const b = bg.getContext('2d'); b.scale(bg.width / W, bg.height / H); bgFor = W + 'x' + H; backdrop(b, W, H, arena); }
