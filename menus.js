@@ -18,12 +18,19 @@ function side(k, name) { const e = pick[k], f = CLANS[e], u = CLAN_SUPERS[e];
 function menuSelect() { const m = pick.mode, two = m === 'two'; [$('selTitle').textContent, $('selNote').textContent, $('go').textContent] = MODES[m];
   $('sides').innerHTML = side('a', two ? 'Player 1' : 'You') + (m === 'arcade' ? `<div class="info"><b>You will face</b><ol>${newLadder().list.map(e => `<li>${pic(e)}${CLANS[e].hero}</li>`).join('')}</ol></div>` : m === 'online' ? '<div class="info"><b>Your friend</b><p>They pick their own fighter on their own screen.</p></div>' : side('b', two ? 'Player 2' : 'Rival'));
   $('opts').innerHTML = rows([m === 'cpu' && ROW.level(), m === 'train' && ROW.guide(), m !== 'arcade' && !(m === 'online' && joinCode) && ROW.arena()]); drawCards(); }
-function drawCards() { if (imagesLeft) return; document.querySelectorAll('#sides canvas').forEach(q => { const w = q.clientWidth, h = q.clientHeight; if (!w || !h) return; if (q.width !== w || q.height !== h) { q.width = w; q.height = h; }
-  const x = q.getContext('2d'), b = q.dataset.side === 'b', e = pick[q.dataset.side], A = SPR[e].throw, n = tick / 6 % (A.length + 22), still = n >= A.length; x.imageSmoothingEnabled = false; x.clearRect(0, 0, w, h); frame(x, e, still ? 'idle' : 'throw', still ? tick / 8 % SPR[e].idle.length : n, w * (b ? .54 : .46), h - 10, Math.max(2, Math.round(Math.min(h / 62, w / 46))), b); }); }
+/* a new player's choice before the first fight: all four next to each other, one tap and it starts. The order is new each time, so that no fighter gains from its place */
+let line = [], lineAt = 0;
+function openHero() { line = ELEMENTS.map(e => [Math.random(), e]).sort((a, b) => a[0] - b[0]).map(x => x[1]); lineAt = performance.now(); show('hero'); }
+function menuHero() { $('heroes').innerHTML = line.map(e => { const f = CLANS[e]; return `<button data-hero="${e}" style="--c:${EC[e][1]}"><span><canvas data-el="${e}"></canvas></span><b>${f.hero}</b><u>${pic(e)}${f.name}</u><i><em>${f.perk}.</em> ${f.text}</i></button>`; }).join(''); drawCards(); }
+/* the rival is any of the other three, so that new players don't all learn the game by beating the same one */
+$('heroes').onclick = e => { const el = e.target.closest('[data-hero]')?.dataset.hero; if (!el || performance.now() - lineAt < 350) return; // the second half of a double tap on the button before
+  play('ui'); const others = ELEMENTS.filter(x => x !== el); pick.a = el; pick.b = others[Math.floor(Math.random() * others.length)]; save(); startFirst(); };
+function drawCards() { if (imagesLeft) return; document.querySelectorAll('.panel:not([hidden]) :is(#sides, #heroes) canvas').forEach(q => { const w = q.clientWidth, h = q.clientHeight; if (!w || !h) return; if (q.width !== w || q.height !== h) { q.width = w; q.height = h; }
+  const x = q.getContext('2d'), b = q.dataset.side === 'b', e = q.dataset.el || pick[q.dataset.side], A = SPR[e].throw, n = tick / 6 % (A.length + 22), still = n >= A.length; x.imageSmoothingEnabled = false; x.clearRect(0, 0, w, h); frame(x, e, still ? 'idle' : 'throw', still ? tick / 8 % SPR[e].idle.length : n, w * (q.dataset.el ? .5 : b ? .54 : .46), h - 10, q.dataset.el ? Math.max(1, Math.floor(Math.min(h / 52, w / 54) * 2) / 2) : Math.max(2, Math.round(Math.min(h / 62, w / 46))), b); }); }
 
 /* the rows of the page that is open now */
 function menuRows() {
-  if (state === 'select') menuSelect();
+  if (state === 'select') menuSelect(); if (state === 'hero') menuHero();
   if (state === 'settings') $('setRows').innerHTML = rows([ROW.sound(), ROW.buzz(), ROW.pads(), ROW.stats()]) + (statsURL ? '<div><b></b><div><button id="statsMore">What is sent</button></div></div>' : '');
   if (state === 'privacy') $('statRows').innerHTML = rows([ROW.stats()]);
   if (state === 'pause') $('msgRows').innerHTML = rows([...T && !T.first ? trainRows() : [], pick.mode !== 'two' && ROW.pads(), ROW.sound()]); if (state === 'pause' && T && !T.first) arrows();
@@ -44,16 +51,17 @@ $('stage').addEventListener('click', e => { const b = e.target.closest('[data-se
 let from = 'title'; const link = (id, to) => $(id).onclick = () => { from = state; show(to); };
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { pick.mode = b.dataset.mode; save(); show('select'); });
 if (touch) $('twoHint').textContent = 'One screen';
-link('howBtn', 'how'); link('setBtn', 'settings'); link('privacyBtn', 'privacy'); link('howBack', 'title'); link('back', 'title'); link('setBack', 'title'); $('privacyBack').onclick = () => show(from === 'title' ? 'title' : 'settings');
+link('howBtn', 'how'); link('setBtn', 'settings'); link('privacyBtn', 'privacy'); link('howBack', 'title'); link('back', 'title'); link('heroBack', 'title'); link('setBack', 'title'); $('privacyBack').onclick = () => show(from === 'title' ? 'title' : 'settings');
 $('privacyLine').hidden = !statsURL;
-$('firstBtn').onclick = startFirst;
+$('firstBtn').onclick = openHero;
 $('go').onclick = () => { met(); if (pick.mode === 'online') return netLobby(); if (pick.mode === 'train' && pick.guide === 1) return startFirst(); T = pick.mode === 'train' ? newTraining(GUIDE[pick.guide]) : null; ladder = pick.mode === 'arcade' ? newLadder() : null; inRow = 0; startMatch(); };
 const leave = to => { statsEnd('quit'); netLeave(); joinCode = ''; ladder = T = null; wins = [0, 0]; round = 1; show(to); startRound(); };
 $('again').onclick = again; $('pause').onclick = togglePause; $('quit').onclick = () => leave('title'); $('change').onclick = () => leave('select');
 const muteText = () => $('mute').textContent = audio.muted ? 'Unmute' : 'Mute'; $('mute').onclick = () => { setMute(!audio.muted); muteText(); $('mute').blur(); }; muteText();
 /* the arrow keys move between buttons on every page */
 addEventListener('keydown', e => { const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code]; if (!d || state === 'fight' || e.ctrlKey || e.metaKey || e.altKey) return;
-  const at = document.activeElement?.closest('.panel button'); if (!at) return; const mid = b => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [x, y] = mid(at); let best = null, far = Infinity;
+  const at = document.activeElement?.closest('.panel button'); if (!at) { if (state === 'hero') { e.preventDefault(); $('heroes').firstChild.focus(); } return; } // none of the four is marked until a key is pressed
+  const mid = b => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [x, y] = mid(at); let best = null, far = Infinity;
   for (const b of document.querySelectorAll('.panel:not([hidden]) button:not(:disabled)')) { if (b === at || !b.offsetParent) continue; const [p, q] = mid(b), on = (p - x) * d[0] + (q - y) * d[1], off = Math.abs((p - x) * d[1]) + Math.abs((q - y) * d[0]); if (on > 8 && on + off * (d[0] ? 6 : .6) < far) { far = on + off * (d[0] ? 6 : .6); best = b; } }
   if (best) { e.preventDefault(); best.focus(); } });
 

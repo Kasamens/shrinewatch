@@ -11,7 +11,7 @@ const clearInput = () => { tapped = null; for (const i of [0, 1]) { buf[i] = {};
 function human(i) { const b = buf[i], r = { throw: thrown[i], hold: held[i] }; thrown[i] = null; for (const k of ['up', 'down', 'ult']) { r[k] = b[k] > 0; if (b[k] > 0) b[k]--; } return r; }
 const who = code => (pick.mode === 'two' ? KEYS2 : KEYS1)[code];
 addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) { if (state === 'fight' || state === 'pause') togglePause(); else if (e.code === 'Escape' && (state === 'select' || state === 'how' || state === 'settings' || state === 'privacy')) $({ select: 'back', how: 'howBack', settings: 'setBack', privacy: 'privacyBack' }[state]).click(); else if (e.code === 'Escape' && state === 'online') $('onBack').click(); } return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) { if (state === 'fight' || state === 'pause') togglePause(); else if (e.code === 'Escape' && (state === 'select' || state === 'hero' || state === 'how' || state === 'settings' || state === 'privacy')) $({ select: 'back', hero: 'heroBack', how: 'howBack', settings: 'setBack', privacy: 'privacyBack' }[state]).click(); else if (e.code === 'Escape' && state === 'online') $('onBack').click(); } return; }
   const k = who(e.code); if (!k || state !== 'fight') return; e.preventDefault(); if (!e.repeat) press(...k); });
 addEventListener('keyup', e => { const k = who(e.code); if (k) release(...k); });
 const stop = () => { if (net) clearInput(); else if (state === 'fight') togglePause(); };
