@@ -7,7 +7,7 @@
    again on waking. Nicknames are never written down: they stay with the connection of whoever typed them, and disappear with
    it. The records of running fights are not written down either, the first fighter sends them again. */
 import { DurableObject } from 'cloudflare:workers';
-import { RoomHub, ROOM_VERSION } from './room-hub.js';
+import { RoomHub, ROOM_VERSIONS } from './room-hub.js';
 
 globalThis.ELEMENTS = ['fire', 'water', 'air', 'earth']; // room-hub.js finds them in data.js on a page
 
@@ -32,11 +32,11 @@ export class Hall extends DurableObject {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // answered without waking the room
     const kept = ctx.storage.kv.get('room');
-    if (kept?.r !== ROOM_VERSION) return;
+    if (!ROOM_VERSIONS.includes(kept?.r)) return;
     this.written = JSON.stringify(kept);
     this.keys = kept.keys;
     this.emptySince = kept.emptySince;
-    this.open(kept.version, kept.state);
+    this.open(kept.version, kept.r, kept.state);
     for (const ws of ctx.getWebSockets()) {
       const { id, name } = ws.deserializeAttachment() || {}, member = this.hub.member(id);
       if (member) member.name = name;
@@ -44,8 +44,8 @@ export class Hall extends DurableObject {
     this.goOn();
   }
 
-  open(version, before = null, arena = 0) {
-    this.hub = new RoomHub({ version, before, arena, newMatchCode, now: Date.now(), send: message => this.send(message) });
+  open(version, r, before = null, arena = 0) {
+    this.hub = new RoomHub({ version, r, before, arena, newMatchCode, now: Date.now(), send: message => this.send(message) });
   }
 
   fetch() {
@@ -83,16 +83,17 @@ export class Hall extends DurableObject {
   }
 
   /* The first message of a connection says whose it is. message.open: 1 opens a new room, 2 also takes one that is there. */
-  welcome(ws, { id, key, open, v, name, arena }) {
+  welcome(ws, { id, key, open, v, r, name, arena }) {
     const no = why => { ws.send(JSON.stringify({ t: 'no', why })); return false; };
     if (!/^[a-z0-9]{6,16}$/.test(id) || !/^[a-z0-9]{16,40}$/.test(key)) return no('version');
     if (typeof v !== 'number' && !(typeof v === 'string' && v.length <= 40)) return no('version');
+    if (!ROOM_VERSIONS.includes(r)) return no('version');
     const known = Object.hasOwn(this.keys, id);
     if (known && this.keys[id] !== key) return no('taken');
     if (!this.hub && !open) return no('none');
     if (this.hub && open === 1 && !known) return no('used');
-    if (!this.hub) this.open(v, null, [0, 1, 2].includes(arena) ? arena : 0);
-    if (!this.hub.members.length) this.hub.version = v; // nobody else is here, so a newer game is fine
+    if (!this.hub) this.open(v, r, null, [0, 1, 2].includes(arena) ? arena : 0);
+    if (!this.hub.members.length) Object.assign(this.hub, { version: v, r }); // nobody else is here, so a newer game is fine
     if (!known) {
       const old = Object.keys(this.keys).find(other => !this.hub.member(other) && other !== this.hub.owner);
       if (Object.keys(this.keys).length >= MAX_KEYS && old) delete this.keys[old];
@@ -146,7 +147,7 @@ export class Hall extends DurableObject {
     state.oldWins = Object.fromEntries(Object.entries(this.hub.oldWins).filter(([id]) => this.keys[id]));
     state.members = state.members.map(({ name, ...member }) => member);
     state.matches = state.matches.map(({ names, length, ...match }) => match);
-    const kept = { r: ROOM_VERSION, version: this.hub.version, keys: this.keys, emptySince: this.emptySince, state }, text = JSON.stringify(kept);
+    const kept = { r: this.hub.r, version: this.hub.version, keys: this.keys, emptySince: this.emptySince, state }, text = JSON.stringify(kept);
     if (text === this.written) return;
     const first = !this.written;
     this.written = text;

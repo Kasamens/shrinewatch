@@ -184,6 +184,21 @@ function step(g, inp) {
   else if (g.t <= 0) { const d = Math.round(hpSum(g, 0) - hpSum(g, 1)); g.over = d ? (d > 0 ? 0 : 1) : 2; }
 }
 
+/* Training together in a room: two people, and nobody can win or lose. Nothing breaks (g.train), the clock and the shrine
+   elements stand still, energy is endless and the ultimate bar fills by itself. Both devices and those who watch run this,
+   so it obeys the same laws as step(). After changing it, raise ROOM_VERSION in room-hub.js. */
+const PRACTICE = { ultTime: 240, mendAfter: 100 };
+const startPractice = g => Object.assign(g, { practice: true, train: true, mend: 0 });
+function practiceStep(g, inp) {
+  g.t = RULES.roundTime; g.shift = RULES.shiftEvery;
+  for (const p of g.p) { p.energy = RULES.energy; if (!p.mix) p.ult = Math.min(100, p.ult + 100 / PRACTICE.ultTime); }
+  step(g, inp);
+  if (g.ev.some(e => e.k === 'shrine')) g.mend = PRACTICE.mendAfter;
+  else if (g.mend > 0 && --g.mend === 0) g.s.flat().forEach(s => { s.hp = s.max; s.burn = 0; });
+}
+/* one frame of a fight between two people, whichever kind it is */
+const stepFight = (g, inp) => g.practice ? practiceStep(g, inp) : step(g, inp);
+
 /* Computer player. It presses the same buttons a person has, and only sees a wind-up after a reaction delay. level 0 (gentle) to 3 (fierce). */
 const newBrain = level => ({ level, wait: 20, hold: 0, bait: 0, saw: 0, sw: 0, swAt: -1 });
 function think(b, g, i, rnd = Math.random) {
@@ -234,4 +249,4 @@ function think(b, g, i, rnd = Math.random) {
   const late = rnd() < 0.2 + skill * 0.7 ? rnd() * 5 : rnd() * 45; // good ones let go in the perfect moment, others hold too long
   return start(el, rnd() < charge ? need + 2 + Math.floor(late) : 0);
 }
-if (typeof module !== 'undefined') module.exports = { chargeNeed, boosted, goldTime, primed, chargePower, clanSuper, mateOf, layout, newRound, step, newBrain, think, lost, hpSum, liveLanes, sudden };
+if (typeof module !== 'undefined') module.exports = { startPractice, practiceStep, stepFight, chargeNeed, boosted, goldTime, primed, chargePower, clanSuper, mateOf, layout, newRound, step, newBrain, think, lost, hpSum, liveLanes, sudden };

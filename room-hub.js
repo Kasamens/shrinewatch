@@ -8,11 +8,16 @@
    have pressed "ready"; until then it may still change. The winner goes to the front of the line, the loser to the end.
    Winners stay in the order they won, so when both fights are over the two winners meet each other.
 
+   Training together is a match too, with `train` set, but it stands beside all that: it starts when two people have asked
+   each other, in line or not, takes no place away from the fights, and changes neither the line nor the wins. It goes on
+   until one of them leaves it.
+
    The record (log) of a fight is a list of runs [presses, frames]: both fighters' presses as one number, and for how many
    frames they stayed the same. [-1, round] starts a round. The rules of the game contain no chance, so whoever plays
    the record from its beginning sees exactly the same fight. */
 
-const ROOM_VERSION = 3;       // raise it when the messages below change
+const ROOM_VERSION = 4;       // raise it when the messages below or practiceStep (sim.js) change
+const ROOM_VERSIONS = [3, 4];  // what the relay understands. A room speaks the version of whoever opened it, so an update of the relay closes no room
 const ROOM_SIZE = 8;          // people, see also MAX_CONNECTIONS in hall.js
 const FIGHTS = 2;             // at the same time
 const NAME_LENGTH = 12;
@@ -37,15 +42,16 @@ const wholeNumber = (value, from, to) => Number.isInteger(value) && value >= fro
 /* Who meets whom next, as [id, id]. Every device works this out for itself from the state. */
 function roomPairs({ line, matches }) {
   const free = line.filter(id => !matches.some(match => match.a === id || match.b === id)), pairs = [];
-  for (let i = 0; i + 1 < free.length && matches.length + pairs.length < FIGHTS; i += 2) pairs.push([free[i], free[i + 1]]);
+  const fights = matches.filter(match => !match.train).length;
+  for (let i = 0; i + 1 < free.length && fights + pairs.length < FIGHTS; i += 2) pairs.push([free[i], free[i + 1]]);
   return pairs;
 }
 
 class RoomHub {
   /* send(message) goes to everyone in the room, or to one member if it has a `to`.
      before: the last known state, after a restart. The owner is whoever came first. They choose the settings, nothing else. */
-  constructor({ version, send, newMatchCode, now, before = null, arena = 0 }) {
-    Object.assign(this, { version, send, newMatchCode, now });
+  constructor({ version, r = ROOM_VERSION, send, newMatchCode, now, before = null, arena = 0 }) {
+    Object.assign(this, { version, send, r, newMatchCode, now });
     this.owner = before?.owner || null;
     this.ownerAway = before?.ownerAway || 0; // since when
     this.wait = before?.wait || READY_WAITS[0];
@@ -66,10 +72,10 @@ class RoomHub {
   state() {
     const counting = Object.entries(this.slow).filter(([, { hereSince }]) => hereSince !== null);
     return {
-      t: 'room', r: ROOM_VERSION, owner: this.owner, wait: this.wait, arena: this.arena, count: this.count, last: this.last, line: this.line,
+      t: 'room', r: this.r, owner: this.owner, wait: this.wait, arena: this.arena, count: this.count, last: this.last, line: this.line,
       slow: counting.map(([id, { hereSince }]) => ({ id, left: Math.max(0, hereSince + this.wait * SECONDS - this.now) })),
-      members: this.members.map(({ id, name, el, ready, wins, champion }) => ({ id, name, el, ready, wins, champion })),
-      matches: this.matches.map(({ a, b, n, code, begun, log }) => ({ a, b, n, names: this.names(a, b), code, begun, length: log.length })),
+      members: this.members.map(({ id, name, el, ready, wins, champion, asks }) => ({ id, name, el, ready, wins, champion, asks: asks || null })),
+      matches: this.matches.map(({ a, b, n, train, code, begun, log }) => ({ a, b, n, train, names: this.names(a, b), code, begun, length: log.length })),
     };
   }
 
@@ -94,6 +100,7 @@ class RoomHub {
       case 'arena': if (id === this.owner && wholeNumber(message.arena, 0, 2)) { this.arena = message.arena; this.changed = true; } return;
       case 'line': return this.setLine(member, !!message.on);
       case 'ready': member.ready = !!message.on && this.line.includes(id); this.changed = true; return;
+      case 'train': member.asks = message.with !== id && this.member(message.with) ? message.with : null; this.changed = true; return;
       case 'log': if (match) this.sendLog(match, id, message.from); return;
       case 'begin': if (isA && !match.begun) this.begin(match, message); return;
       case 'feed': if (isA) this.feed(match, message); return;
@@ -105,8 +112,9 @@ class RoomHub {
   hello(id, message) {
     let member = this.member(id);
     if (!member) {
-      const old = message.r === ROOM_VERSION && message.v === this.version ? this.lostNamesake(message.name) : null;
-      const why = message.r !== ROOM_VERSION || message.v !== this.version ? 'version' : this.members.length >= ROOM_SIZE && !old ? 'full' : null;
+      const same = message.r === this.r && message.v === this.version;
+      const old = same ? this.lostNamesake(message.name) : null;
+      const why = !same ? 'version' : this.members.length >= ROOM_SIZE && !old ? 'full' : null;
       if (why) return this.send({ to: id, t: 'no', why });
       member = { id, name: '', el: 'fire', ready: false, wins: this.oldWins[id] || 0, champion: false };
       if (old) this.comeBack(old, member);
@@ -169,9 +177,28 @@ class RoomHub {
     for (let pair; pair = roomPairs(this).find(ids => ids.every(id => this.member(id).ready));) {
       const [a, b] = pair.map(id => this.member(id));
       a.champion = b.champion = false;
-      this.count++;
-      this.matches.push({ n: this.count, a: a.id, b: b.id, code: this.newMatchCode(), begun: null, since: this.now, brokenAt: 0, log: [] });
-      this.changed = true;
+      this.startMatch(a, b, false);
+    }
+  }
+
+  startMatch(a, b, train) {
+    this.count++;
+    this.matches.push({ n: this.count, a: a.id, b: b.id, train, code: this.newMatchCode(), begun: null, since: this.now, brokenAt: 0, log: [] });
+    a.asks = b.asks = null;
+    this.changed = true;
+  }
+
+  /* Two people who have asked each other. A question to somebody who left or is busy now, or from somebody busy, is dropped. */
+  startTraining() {
+    if (this.r < 4) return;
+    for (const m of this.members) {
+      if (!m.asks) continue;
+      const other = this.member(m.asks);
+      if (!other || this.matchOf(m.id) || this.matchOf(other.id)) { m.asks = null; this.changed = true; }
+      else if (other.asks === m.id) {
+        m.ready = other.ready = false;
+        this.startMatch(m, other, true);
+      }
     }
   }
 
@@ -229,8 +256,10 @@ class RoomHub {
   finish(match, winner, score) {
     const { a, b, n } = match, names = this.names(a, b), pair = [a, b].map(id => this.member(id));
     const validScore = Array.isArray(score) && score.length === 2 && score.every(x => wholeNumber(x, 0, 9));
-    this.last = { n, names, winner, score: validScore ? [...score] : null };
+    this.changed = true;
     this.matches = this.matches.filter(other => other !== match);
+    if (match.train) return; // nobody won, and everybody keeps their place
+    this.last = { n, names, winner, score: validScore ? [...score] : null };
     for (const m of pair) if (m) m.ready = false;
     if (winner === 0 || winner === 1) {
       const [stays, leaves] = winner ? [b, a] : [a, b], champion = this.member(stays);
@@ -241,7 +270,6 @@ class RoomHub {
       const others = this.line.filter(id => id !== a && id !== b), waits = id => this.member(id).champion, still = id => this.line.includes(id) ? [id] : [];
       this.line = [...others.filter(waits), ...still(stays), ...others.filter(id => !waits(id)), ...still(leaves)];
     }
-    this.changed = true;
   }
 
   /* A fighter left the room. The other one wins, if the fight had begun. */
@@ -265,6 +293,7 @@ class RoomHub {
     }
     this.passOverTheSlow();
     this.startWhoIsReady();
+    this.startTraining();
 
     if (!this.changed) return;
     this.changed = false;
@@ -272,4 +301,4 @@ class RoomHub {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { RoomHub, roomPairs, cleanName, ROOM_SIZE, ROOM_VERSION };
+if (typeof module !== 'undefined') module.exports = { RoomHub, roomPairs, cleanName, ROOM_SIZE, ROOM_VERSION, ROOM_VERSIONS };

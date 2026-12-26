@@ -164,7 +164,7 @@ class Rollback {
   advance(fight, myInput, friendInput) {
     const hostFirst = this.me ? [friendInput, myInput] : [myInput, friendInput];
     const inputs = hostFirst.map((number, i) => lastPress(fight.press[i], readInput(number)));
-    step(fight.g, inputs);
+    stepFight(fight.g, inputs);
     usedPress(fight.press, fight.g.ev);
     return fight.g.ev;
   }

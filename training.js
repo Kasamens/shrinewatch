@@ -35,7 +35,9 @@ const FIRST = [
   { name: 'Now win', need: 2, rival: 'fights', real: true, on: e => e.k === 'fall' && e.i === 1, key: 'Break two of their three shrines. W and S change lanes.', swipe: 'Break two of their three shrines. Swipe up or down to change lanes.', tap: 'Break two of their three shrines. The joystick changes lanes.', slide: 'Break two of their three shrines. The joystick changes lanes.' },
 ];
 const RIVALS = { blocks: 'Blocks', throws: 'Throws', charges: 'Charges', ults: 'Ultimates', fights: 'Fights back' };
-const newTraining = (course = 'basic') => ({ course, first: false, threw: false, idle: 0, tip: 0, tipText: '', cue: '', held: 0, gold: 0, boost: false, open: false, step: 0, count: 0, done: 0, seen: new Set(), t: 0, turn: 0, hurt: 0, rival: 'blocks', energy: true, ult: false });
+const newTraining = (course = 'basic') => ({ course, first: false, duo: false, threw: false, idle: 0, tip: 0, tipText: '', cue: '', held: 0, gold: 0, boost: false, open: false, step: 0, count: 0, done: 0, seen: new Set(), t: 0, turn: 0, hurt: 0, rival: 'blocks', energy: true, ult: false });
+/* two people in a room: free practice without lessons or a card. The rules are practiceStep in sim.js, the same for both */
+const trainTogether = () => Object.assign(newTraining('free'), { duo: true });
 const lessons = T => T.first ? FIRST : COURSES[T.course], lesson = T => lessons(T)[T.step];
 
 /* what the training rival presses this frame */

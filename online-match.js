@@ -10,6 +10,7 @@ let nextCode = newCode(); // the code of the next invitation
      room           the code of the room this fight belongs to, if any (room.js)
      link           the connection (Link in online.js)
      host, side     did I make the code? side is 0 for the host, 1 for the guest
+     practice       training together in a room: nobody wins (practiceStep in sim.js)
      halt           stops the timer that keeps the game going on a covered page
      on             a match is running
      match          number of the match, 1 for the first; a rematch counts up
@@ -33,7 +34,8 @@ const isElement = value => ELEMENTS.includes(value);
 function netRound() {
   const lastGame = round > 1 ? net.rollback.safe.g : null;
   const layoutNumber = (round * 3 + net.match) % 8;
-  net.rollback.begin(newRound(net.els[0], net.els[1], layoutNumber, lastGame));
+  const game = newRound(net.els[0], net.els[1], layoutNumber, lastGame);
+  net.rollback.begin(net.practice ? startPractice(game) : game);
   net.fingerprints = {};
   net.wait = 0;
   netView();
@@ -255,7 +257,7 @@ function netTry() {
     if (net !== match || !net.link.conn?.open || !bothReady()) return;
     const arena = room?.state ? room.state.arena : pick.arena;
     const start = { t: 'start', a: pick.a, b: net.theirs.el, arena, delay: net.link.inputDelay(), match: net.match + 1 };
-    if (statsOn() && net.theirs.stats) start.id = statsId(); // counted only if both players have match stats on
+    if (statsOn() && net.theirs.stats && !net.practice) start.id = statsId(); // counted only if both players have match stats on
     net.link.send(start);
     netStart(start);
   }, 900);
@@ -265,7 +267,7 @@ const validStart = message => isElement(message.a) && isElement(message.b)
   && wholeNumber(message.arena, 0, 2) && wholeNumber(message.delay, 2, 20) && message.match === net.match + 1;
 
 function netStart(start) {
-  met(); // no longer a newcomer
+  if (net.practice) T = trainTogether(); else met(); // no longer a newcomer
   const { link } = net, matchNumber = start.match;
   net.match = matchNumber;
   net.els = [start.a, start.b];

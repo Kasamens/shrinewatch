@@ -118,4 +118,12 @@ The relay sleeps while nothing happens, and an update of the relay restarts it. 
 
 A fight in a room is a normal online match with a code of its own. Its first fighter also sends the certain presses of both to the relay, which passes them on, about five messages a second. Watchers replay them with `sim.js` about half a second behind, so a watcher sees exactly the same fight, and somebody who comes late gets the record from the beginning and skips ahead. A page that comes back after the phone put it aside, or is reloaded, returns to its room by itself (`esRoom` in the session storage), and the online page offers the way back to the last room. A member without a connection is taken off the list after a minute (two in a fight), and is back by itself when their device wakes.
 
+### Training together
+
+Beside everyone who is free in the room there is a **Train** button. It starts when two people have pressed it for each other (`startTraining` in `room-hub.js`), also for people who are AFK. A training is a match with `train` set: it takes no place away from the two fights, changes neither the line nor the wins, is not in the match stats, and nobody is taken to watch it without pressing Watch. It ends when one of them leaves it.
+
+The rules are `practiceStep` in `sim.js`, on both devices and for watchers: nothing breaks, shrines heal, no clock, no shrine shift, endless energy, and the ultimate bar fills by itself. **After changing them raise `ROOM_VERSION`**, because the version of the game (`gameVersion`) leaves them out. It is free practice for both: no lessons, no card (Kojo's choice), only the right counter lights up and the damage is shown (`trainTogether` in `training.js`).
+
+The relay understands the room versions in `ROOM_VERSIONS`, and a room speaks the one of whoever opened it. So the relay can be released first without closing rooms of the older website.
+
 Names are typed by the players, sent only to the room, never stored on a server and never part of the match stats.

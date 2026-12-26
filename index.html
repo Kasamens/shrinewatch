@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="fonts/fonts.css?v=0b26fb7a">
-<link rel="stylesheet" href="style.css?v=7fca99d2">
+<link rel="stylesheet" href="style.css?v=27b18483">
 </head><body>
 <main id="stage">
   <canvas id="cv" role="img" aria-label="The arena: two fighters on three stone ledges, each guarding three crystal shrines"></canvas>
@@ -24,7 +24,7 @@
       <button data-mode="arcade" class="hot wide">Arcade<span>Beat all four fighters</span></button>
       <button data-mode="cpu">Duel<span>Fight the computer</span></button>
       <button data-mode="two" hidden>Two players<span id="twoHint">One keyboard</span></button>
-      <button data-mode="online" class="wide" hidden>Play online<span>With friends, or in a room</span></button>
+      <button data-mode="online" class="wide" hidden>Play online<span>Fight or train with friends</span></button>
       <div class="wide"><button data-mode="train">Training</button><button id="howBtn">How to play</button><button id="setBtn">Settings</button><button id="fbBtn" hidden>Feedback</button><button id="appBtn" hidden>Install</button></div>
     </nav>
     <small>Fighters: Elementals by <a href="https://chierit.itch.io/">chierit</a>. Shrines: Dark Crystal Shrine by <a href="https://frakassets.itch.io/free-dark-crystal-shrine">Frakassets</a>, recoloured. Both <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, cut into sheets, some effects recoloured. Temple by <a href="https://szadiart.itch.io/">Szadi Art</a>. Magic by <a href="https://foozlecc.itch.io/">Foozle</a>. Finger by <a href="https://pixelarticons.com/">Pixelarticons</a>. Music by cynicmusic. Sounds by Kenney and OpenGameArt authors.<span id="privacyLine" hidden> Matches send anonymous stats. <button id="privacyBtn" class="link">Details and off switch</button></span></small>
@@ -52,7 +52,7 @@
     <header><h2>Play online</h2><button id="onHero"></button></header>
     <div class="body">
     <div id="onChoose"><div><h3>Start something new</h3><p>A match against one friend</p><div class="send"></div>
-        <p>A room for up to eight: fight in turns, or watch</p><button id="openRoom">Create a room</button></div>
+        <p>A room for up to eight: fight, train together or watch</p><button id="openRoom">Create a room</button></div>
       <div><h3>Join a room or a match</h3><p>Type the code from your friend</p><b id="typed"></b><div id="keypad"></div><button id="join">Join</button></div></div>
     <div id="onCode" hidden><p>Send your friend the link, or tell them this code.</p><b id="code"></b><div class="send"></div><div id="onRows" class="sets"></div></div>
     <p id="onNote" role="status"></p></div>
@@ -142,30 +142,30 @@
     <div class="row"><button id="quit">Main menu</button><button id="change">Change fighter</button><button id="again" class="hot"></button></div></section>
 </main>
 <script src="data.js?v=ea9aeefc"></script>
-<script src="sim.js?v=730017ff"></script>
+<script src="sim.js?v=39080386"></script>
 <script src="sprites.js?v=75d88787"></script>
 <script src="art.js?v=3e483a38"></script>
 <script src="fx.js?v=1999df9d"></script>
 <script src="supers.js?v=4b2963b5"></script>
 <script src="clan-supers.js?v=280cde02"></script>
 <script src="touch.js?v=5a054b8e"></script>
-<script src="training.js?v=49928ac8"></script>
-<script src="rollback.js?v=01feb127"></script>
+<script src="training.js?v=e75382d0"></script>
+<script src="rollback.js?v=b13a51ae"></script>
 <script src="online.js?v=86cdaf4a"></script>
 <script src="state.js?v=dedc5482"></script>
 <script src="stats.js?v=7a586a8f"></script>
 <script src="tips.js?v=c642e70d"></script>
 <script src="input.js?v=a199f494"></script>
-<script src="match.js?v=b1ff9d56"></script>
+<script src="match.js?v=55d01668"></script>
 <script src="reactions.js?v=1f1f5f7e"></script>
 <script src="draw.js?v=dd2c63c3"></script>
 <script src="opening.js?v=421f2ed2"></script>
-<script src="hud.js?v=c8e501f0"></script>
-<script src="screen.js?v=a0288b46"></script>
-<script src="menus.js?v=41060580"></script>
-<script src="online-match.js?v=9199d23f"></script>
-<script src="room-hub.js?v=f560a84d"></script>
-<script src="room.js?v=86c71032"></script>
+<script src="hud.js?v=581c1fa7"></script>
+<script src="screen.js?v=9d32c938"></script>
+<script src="menus.js?v=0e72cafc"></script>
+<script src="online-match.js?v=1e62525e"></script>
+<script src="room-hub.js?v=7cbf9e6a"></script>
+<script src="room.js?v=cf0a5895"></script>
 <script src="feedback.js?v=b418d59f"></script>
 <script src="install.js?v=b008c249"></script>
 <script src="main.js?v=acf02737"></script>

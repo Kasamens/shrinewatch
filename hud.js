@@ -1,5 +1,5 @@
 /* Everything drawn on top of the fight: names, bars, clock, controls, round banner, ultimate cut-in. */
-const helped = () => isHuman(0) && pick.mode !== 'two' && !net && (!!T || brains[1].level === 0); // light up the right counter
+const helped = () => isHuman(0) && pick.mode !== 'two' && (!!T || !net && brains[1].level === 0); // light up the right counter
 const ROW4 = ['water', 'air', 'earth', 'fire']; // the elements at the bottom, when there are no controls on the right
 const ARROW = { fire: 0, earth: 1, water: 2, air: 3 }; // quarter turns, 0 = right
 function arrow(x, y, turn, col, big = 0) { c.save(); c.translate(x, y); c.rotate(turn * Math.PI / 2 - (touch && !big ? Math.PI / 4 : 0)); if (big) c.scale(big, big); c.fillStyle = col; for (const [a, b, w, h] of [[-9, -2, 12, 4], [3, -8, 3, 16], [6, -5, 3, 10], [9, -2, 3, 4]]) c.fillRect(a, b, w, h); c.restore(); }
@@ -41,9 +41,10 @@ function hud() { hint(); const names = roomNames();
   for (const i of [0, 1]) { const p = g.p[i], E = EC[p.clan], f = CLANS[p.clan], x = i ? W - 24 : 24, d = i ? -1 : 1, al = i ? 'right' : 'left', full = p.ult >= 100;
     label(c, f.hero, x, 46, 38, E[0], al); const nw = c.measureText(f.hero).width + 14;
     label(c, names ? names[i] : pick.mode === 'two' ? `player ${i + 1}` : i ? net ? 'friend' : 'rival' : 'you', x + d * nw, 46, 20, '#fff3d0', al); if (!full && !(T && touch)) label(c, f.name, x + d * 300, 106, 20, E[2], i ? 'left' : 'right');
-    if (!T) for (let k = 0; k < RULES.roundsToWin; k++) { const q = x + d * (292 + k * 28); c.fillStyle = INK; c.fillRect(q - 12, 22, 24, 24); c.fillStyle = k < wins[i] ? '#ffd25a' : '#4b4459'; c.fillRect(q - 7, 27, 14, 14); }
+    if (!T && !g.practice) for (let k = 0; k < RULES.roundsToWin; k++) { const q = x + d * (292 + k * 28); c.fillStyle = INK; c.fillRect(q - 12, 22, 24, 24); c.fillStyle = k < wins[i] ? '#ffd25a' : '#4b4459'; c.fillRect(q - 7, 27, 14, 14); }
     bar(i ? x - 300 : x, 64, 300, 14, p.ult / 100, full && tick % 16 < 8 ? '#fff' : E[0], E[2], i);
     label(c, p.mix ? isHuman(i) ? p.mix.b ? superName(comboKey(p.mix.a, p.mix.b)) : p.mix.a ? p.mix.a === p.clan ? `${NAME(p.clan)} again: ${CLAN_SUPERS[p.clan].name}` : 'Pick a second element' : 'Pick two elements' : 'Calling the elements' : full ? 'Ultimate' + (isHuman(i) ? touch ? ': draw a circle' : pick.mode === 'two' ? (i ? ': Enter' : ': Q') : ': Space' : ' ready') : 'Ultimate', x, 108, 22, full ? '#ffd25a' : '#d8d2e2', al); }
+  if (g.practice) { label(c, 'Free training', W / 2, 112, 30, '#ffd25a', 'center'); if (T) compass(); return; } // two people in a room
   if (T) { compass(); return; }
   const sd = g.t < RULES.suddenDeath; label(c, Math.ceil(g.t / 60), W / 2, 58, 56, sd ? '#ff6a4a' : '#fff3d0', 'center');
   const warn = g.shift < RULES.shiftWarn; bar(W / 2 - 96, 74, 192, 8, g.shift / RULES.shiftEvery, warn && tick % 14 < 7 ? '#fff' : '#ffb84a', '#ffe0a0');

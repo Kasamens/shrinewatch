@@ -147,7 +147,7 @@ const validMatch = m => m && wholeNumber(m.n, 1, 1e9) && /^\d{6}$/.test(m.code)
 const validState = s => typeof s.owner === 'string' && READY_WAITS.includes(s.wait) && wholeNumber(s.arena, 0, 2) && Array.isArray(s.members) && s.members.length <= ROOM_SIZE && Array.isArray(s.line)
   && s.members.every(m => m && typeof m.id === 'string' && isElement(m.el))
   && Array.isArray(s.slow) && s.slow.every(x => x && typeof x.id === 'string' && Number.isFinite(x.left))
-  && Array.isArray(s.matches) && s.matches.length <= FIGHTS && s.matches.every(validMatch);
+  && Array.isArray(s.matches) && s.matches.length <= ROOM_SIZE / 2 && s.matches.every(validMatch);
 
 function roomHear(message) {
   if (message.t === 'no') return roomRefused(message.why);
@@ -176,7 +176,11 @@ const memberOf = id => room.state?.members.find(m => m.id === id);
 
 const nameOf = id => memberOf(id)?.name || 'Guest';
 const inMatch = (match, id) => match.a === id || match.b === id;
+const fightsOn = () => (room.state?.matches || []).filter(match => !match.train);
 const matchNumber = n => room.state?.matches.find(match => match.n === n);
+
+/* Somebody who would like to train with me. */
+const whoAsks = () => room.state?.members.find(m => m.asks === room.me);
 
 /* Who I am to fight next, as soon as we are both ready. */
 function myRival() {
@@ -184,10 +188,10 @@ function myRival() {
   return pair ? memberOf(pair[pair[0] === room.me ? 1 : 0]) : null;
 }
 
-/* The fight to watch: the one I chose, or else the only one there is, unless it is my turn soon. */
+/* The fight to watch: the one I chose, or else the only one there is, unless it is my turn soon. Nobody is taken to a training without asking. */
 function fightToWatch() {
   if (watching) return matchNumber(watching.n);
-  const matches = room.state?.matches || [], chosen = matchNumber(room.chosen);
+  const matches = fightsOn(), chosen = matchNumber(room.chosen);
   if (chosen) return chosen.begun ? chosen : null;
   return matches.length === 1 && matches[0].begun && matches[0].n !== room.skipped && !myRival() ? matches[0] : null;
 }
@@ -212,11 +216,13 @@ function roomChanged() {
 
 function roomFight(match) {
   room.fight = match.n;
+  room.trained = '';
   room.names = matchNames(match);
   room.feed = null;
   if (watching) watchEnd();
   if (!$('nick').hidden) show('room');
   netOpen(match.code, match.a === room.me);
+  net.practice = !!match.train;
 }
 
 /* The match has started, called from netStart. The first fighter begins the record. */
@@ -268,6 +274,7 @@ function roomFightOver(winner) {
 /* The connection to the other fighter ended, called from netEnd. */
 function roomFightBroke(title) {
   if (net.on && phase === 'done' && matchOver()) return roomFightOver(wins[0] === wins[1] ? 2 : wins[0] > wins[1] ? 0 : 1);
+  if (net.practice) room.trained = title === 'Your friend left' ? `${room.names[1 - net.side]} ended the training. ` : 'The training broke off. ';
   statsEnd(title === 'Your friend left' ? 'left' : 'lost');
   tally = null; // this fight can't go on, so it must not be sent again later with the round and the connection already gone
   netLeave();
@@ -275,8 +282,14 @@ function roomFightBroke(title) {
   roomBack();
 }
 
-/* "Give up" on the pause screen: the other one wins. */
+/* "Give up" on the pause screen: the other one wins. Leaving a training costs nothing. */
 function roomGiveUp() {
+  if (net.practice) {
+    roomOutcome({ t: 'result', winner: 2, score: null });
+    room.trained = `Your training with ${room.names[1 - net.side]} is over. `;
+    netLeave();
+    return roomBack();
+  }
   statsEnd('quit');
   roomOutcome({ t: 'result', winner: 1 - net.side, score: null });
   netLeave();
@@ -284,7 +297,7 @@ function roomGiveUp() {
 }
 
 function roomBack() {
-  cut = null;
+  cut = T = null;
   wins = [0, 0];
   round = 1;
   show('room');
@@ -314,10 +327,10 @@ function roomMayWatch() {
 function watchStart() {
   const { n, runs, match, names } = room.log;
   room.skipped = room.chosen = 0;
-  watching = { n, names, els: match.begun.els, arena: match.begun.arena, fight: null, at: 0, presses: 0, left: 0, waiting: true, idle: 0,
+  watching = { n, names, train: match.train, els: match.begun.els, arena: match.begun.arena, fight: null, at: 0, presses: 0, left: 0, waiting: true, idle: 0,
     frames: runs.reduce((sum, [presses, frames]) => sum + (presses >= 0 ? frames : 0), 0) };
   startMatch();
-  if (watching.frames > WATCH.jump) phase = 'play'; // came late: no introduction
+  if (watching.train || watching.frames > WATCH.jump) phase = 'play'; // no introduction to a training, or for those who come late
   roomNextUp();
 }
 
@@ -326,6 +339,7 @@ function watchRound() {
   const last = round > 1 ? watching.fight.g : null;
   watching.fight = { g: newRound(watching.els[0], watching.els[1], (round * 3 + 1) % 8, last), press: [newPress(), newPress()] };
   g = watching.fight.g;
+  if (watching.train) startPractice(g);
 }
 
 /* One frame from the record. Returns false when there is none. */
@@ -339,7 +353,7 @@ function watchFrame() {
   W.left--;
   W.frames--;
   const inputs = [Math.floor(W.presses / 200), W.presses % 200].map((n, i) => lastPress(W.fight.press[i], readInput(n)));
-  step(W.fight.g, inputs);
+  stepFight(W.fight.g, inputs);
   usedPress(W.fight.press, W.fight.g.ev);
   return true;
 }
@@ -434,13 +448,15 @@ function roomNews() {
   const S = room.state;
   if (room.note) return room.note;
   if (!myName || !S) return 'One moment...';
-  const { matches, line, last } = S, rival = myRival();
-  const ended = !last ? '' : last.winner === null || !Array.isArray(last.names) ? 'The last fight broke off. ' : last.winner === 2 ? 'The last fight was a draw. '
+  const { line, last } = S, matches = fightsOn(), rival = myRival(), asker = whoAsks(), asked = memberOf(memberOf(room.me)?.asks);
+  const ended = room.trained ? room.trained : !last ? '' : last.winner === null || !Array.isArray(last.names) ? 'The last fight broke off. ' : last.winner === 2 ? 'The last fight was a draw. '
     : `${cleanName(last.names[last.winner])} beat ${cleanName(last.names[1 - last.winner])}${last.score ? ` ${last.score[last.winner]} to ${last.score[1 - last.winner]}` : ''}. `;
-  if (S.members.length < 2) return 'Send your friends the link, then come back here.';
+  if (S.members.length < 2) return (room.trained || '') + 'Send your friends the link, then come back here.';
   const countdown = roomCountdown();
   if (countdown?.id === room.me) return `Your turn! Press Ready within ${countdown.seconds} s, or you go AFK.`;
   if (countdown && (!rival || rival.id === countdown.id)) return `Waiting for ${nameOf(countdown.id)}: ${countdown.seconds} s.`;
+  if (asker) return `${asker.name} wants to train with you. Press Train beside their name.`;
+  if (asked) return `Waiting for ${asked.name} to press Train beside your name.`;
   if (rival) return `${ended}Your next rival is ${rival.name}. It starts when you are both ready.`;
   if (matches.length) return ended + (matches.length > 1 ? 'Two fights are on.' : 'A fight is on.');
   if (line.length < 2) return ended + 'A fight needs two people who are not AFK.';
@@ -461,11 +477,22 @@ function memberStatus(m) {
   return `${m.ready ? 'Ready' : 'Next'} against ${nameOf(pair[pair[0] === m.id ? 1 : 0])}`;
 }
 
-/* One line for a fight: who against whom, and the way to it. */
+/* The way to train together, beside everyone who is free. It starts when both have pressed it. */
+function trainButton(m) {
+  const button = document.createElement('button'), asked = memberOf(room.me).asks === m.id;
+  button.dataset.train = m.id;
+  button.textContent = asked ? 'Asked' : 'Train';
+  button.setAttribute('aria-label', asked ? `Take back the question to train with ${m.name}` : `Train with ${m.name}`);
+  button.classList.toggle('hot', m.asks === room.me);
+  if (asked) button.setAttribute('aria-pressed', true);
+  return button;
+}
+
+/* One line for a fight or a training: who against whom, and the way to it. */
 function fightRow(match) {
   const row = document.createElement('li'), names = document.createElement('b'), button = document.createElement('button');
   row.className = 'match';
-  names.textContent = matchNames(match).join(' v ');
+  names.textContent = matchNames(match).join(match.train ? ' and ' : ' v ') + (match.train ? ', training' : '');
   button.dataset.watch = match.n;
   button.textContent = match.begun ? 'Watch' : 'Starting';
   button.disabled = !match.begun || inMatch(match, room.me);
@@ -473,10 +500,16 @@ function fightRow(match) {
   return row;
 }
 
-/* Over a fight I watch: it is my turn soon, and I can say that I am ready without leaving. */
+/* Over a fight I watch: it is my turn soon, and I can say that I am ready without leaving. Or somebody would like to train with me. */
 function roomNextUp() {
   const rival = watching && room?.state ? myRival() : null, me = rival && memberOf(room.me);
-  $('nextUp').hidden = !rival;
+  const asker = watching && !rival && whoAsks();
+  $('nextUp').hidden = !rival && !asker;
+  if (asker) {
+    $('nextUp').dataset.act = 'train';
+    $('nextUp').dataset.train = asker.id;
+    $('nextUp').textContent = `Train with ${asker.name}?`;
+  }
   if (!rival) return;
   $('nextUp').dataset.act = me.ready ? 'unready' : 'ready';
   $('nextUp').textContent = me.ready ? `Waiting for ${rival.name}` : `Ready for ${rival.name}?`;
@@ -508,6 +541,7 @@ function roomPage() {
     status.textContent = [m.id === room.me && 'You', memberStatus(m), m.wins && (m.wins === 1 ? '1 win' : m.wins + ' wins')].filter(Boolean).join(', ');
     row.classList.toggle('ready', m.ready);
     row.append(name, status);
+    if (m.id !== room.me && memberOf(room.me) && !S.matches.some(match => inMatch(match, room.me))) row.append(trainButton(m));
     return row;
   }));
   $('roomHero').querySelector('canvas').dataset.el = pick.a;
@@ -524,15 +558,21 @@ function roomPage() {
   }
 }
 
+/* Asks somebody to train with me, or takes the question back. */
+const roomTrain = id => roomSay({ t: 'train', with: memberOf(room.me)?.asks === id ? null : id });
+
 const ROOM_ACTIONS = {
   join: () => roomSay({ t: 'line', on: true }),
   stepOut: () => roomSay({ t: 'line', on: false }),
   ready: () => roomSay({ t: 'ready', on: true }),
   unready: () => roomSay({ t: 'ready', on: false }),
+  train: ({ train }) => roomTrain(train),
   reopen: () => roomOpen(room.code, 2),
 };
-$('roomSecond').onclick = $('roomMain').onclick = $('nextUp').onclick = event => { play('ui'); ROOM_ACTIONS[event.currentTarget.dataset.act]?.(); };
+$('roomSecond').onclick = $('roomMain').onclick = $('nextUp').onclick = event => { play('ui'); ROOM_ACTIONS[event.currentTarget.dataset.act]?.(event.currentTarget.dataset); };
 $('people').onclick = event => {
+  const train = event.target.closest('[data-train]');
+  if (train) { play('ui'); return roomTrain(train.dataset.train); }
   const button = event.target.closest('[data-watch]');
   if (!button) return;
   play('ui');

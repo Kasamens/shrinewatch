@@ -33,7 +33,7 @@ function menuRows() {
   if (state === 'select') menuSelect(); if (state === 'hero') menuHero(); if (state === 'online') netRows(); if (state === 'roomSet') roomSettings();
   if (state === 'settings') $('setRows').innerHTML = rows([ROW.sound(), ROW.buzz(), ROW.pads(), ROW.stats()]) + (statsURL ? '<div><b></b><div><button id="statsMore">What is sent</button></div></div>' : '');
   if (state === 'privacy') $('statRows').innerHTML = rows([ROW.stats()]);
-  if (state === 'pause') $('msgRows').innerHTML = rows([...T && !T.first ? trainRows() : [], pick.mode !== 'two' && ROW.pads(), ROW.sound()]); if (state === 'pause' && T && !T.first) arrows();
+  if (state === 'pause') $('msgRows').innerHTML = rows([...T && !T.first && !T.duo ? trainRows() : [], pick.mode !== 'two' && ROW.pads(), ROW.sound()]); if (state === 'pause' && T && !T.first && !T.duo) arrows();
   if (state === 'over') $('msgRows').innerHTML = (net?.link.conn ? rows([['You', 'a', heroes(), pick.a]]) : '') + askRow();
   $('change').hidden = !!(net || T || state === 'over' && ladder?.won);
 }
@@ -42,7 +42,7 @@ function choose(k, v) { play('ui');
   else if (k === 'roomWait') roomSay({ t: 'wait', seconds: +v }); else if (k === 'roomArena') { pick.arena = +v; roomSay({ t: 'arena', arena: +v }); } else if (k in ROW) pick[k] = +v; else if (k === 'a' || k === 'b') pick[k] = v; else trainSet(k, v);
   save(); if (k === 'buzz') buzz(40); if (k === 'arena' || k === 'roomArena') { arena = AK[pick.arena]; paintArena(); }
   if (k === 'pads') { clearInput(); size(); }
-  if (T && state === 'pause') { if (k === 'a' || k === 'b') { statsEnd('quit'); startRound(); statsStart(); } said = ''; coach(); render(); }
+  if (T && !T.duo && state === 'pause') { if (k === 'a' || k === 'b') { statsEnd('quit'); startRound(); statsStart(); } said = ''; coach(); render(); }
   if (k === 'a' && state === 'over' && net?.meReady) netHello(true); if (k === 'a' && room) roomHello();
   if (state === 'room') roomPage(); menuRows(); const open = '.panel:not([hidden]) '; (document.querySelector(`${open}[data-set="${k}"][data-v="${v}"]:not(:disabled)`) || document.querySelector(open + '[data-set=step]'))?.focus({ preventScroll: true }); }
 $('stage').addEventListener('click', e => { const b = e.target.closest('[data-set]'); if (b) choose(b.dataset.set, b.dataset.v); if (e.target.id === 'statsMore') { from = 'settings'; show('privacy'); }; });
